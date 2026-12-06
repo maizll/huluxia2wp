@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.24.0
+ * Version:           1.25.0
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.24.0' );
+define( 'HLX_VERSION', '1.25.0' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -959,13 +959,29 @@ function hlx_is_image_post( array $post ): bool {
 	}
 
 	$imgs = (array) ( $post['images'] ?? array() );
-	$min  = max( 1, (int) hlx_opt( 'image_post_min_images', 3 ) );
-	if ( count( $imgs ) < $min ) {
+	if ( ! $imgs ) {
 		return false;
 	}
 
 	// 有应用下载链接 → 是应用帖，不是图片帖
 	if ( ! empty( $post['appUrl'] ) ) {
+		return false;
+	}
+
+	// 视频帖：图片只是封面，不是图片资源
+	$title_v = (string) ( $post['title'] ?? '' );
+	if ( preg_match( '/视频|短片|直播回放/u', $title_v ) ) {
+		return false;
+	}
+
+	// 求助/反馈类：截图只是说明图，无论热度高低都不是图片资源
+	$title_check = (string) ( $post['title'] ?? '' );
+	if ( preg_match( '/【(?:求助|反馈|悬赏|意见|问答)】|意见反馈|求助帖/u', $title_check ) ) {
+		return false;
+	}
+
+	// 用户开启了垃圾过滤时，垃圾帖也不算图片帖
+	if ( '1' === (string) hlx_opt( 'skip_junk_posts', '0' ) && hlx_is_junk_post( $post ) ) {
 		return false;
 	}
 
@@ -976,7 +992,7 @@ function hlx_is_image_post( array $post ): bool {
 	}
 
 	$text     = trim( wp_strip_all_tags( $detail ) );
-	$text_len = function_exists( 'mb_strlen' ) ? mb_strlen( $text ) : strlen( $text );
+	$text_len = hlx_strlen( $text );
 	if ( $text_len <= 0 ) {
 		$text_len = 1;
 	}
@@ -984,9 +1000,18 @@ function hlx_is_image_post( array $post ): bool {
 	// 判定一：图片密度足够高（每百字至少 1 张图）——最可靠的信号
 	//   图片资源帖：图3/文36、图9/文426、图4/文282  → 密度 0.08 / 0.021 / 0.014
 	//   资讯长文：图4/文2169、图9/文3495           → 密度 0.0018 / 0.0026
-	$density   = count( $imgs ) / $text_len;
-	$min_ratio = max( 0.001, (float) hlx_opt( 'image_post_density', 0.01 ) );
-	if ( $density >= $min_ratio ) {
+	$density = count( $imgs ) / $text_len;
+
+	// 规则 A：高密度少图 —— 自拍/表情包（1-4 张图 + 很短的字）
+	//   自拍 1/40=0.025、表情包 3/15=0.2；求助截图会先被垃圾过滤排除
+	$density_a = max( 0.005, (float) hlx_opt( 'image_post_density', 0.02 ) );
+	if ( $density >= $density_a && count( $imgs ) >= 1 && count( $imgs ) <= 6 ) {
+		return true;
+	}
+
+	// 规则 B：图集 —— 图片多（3 张以上）且密度不低于长文的 2 倍
+	//   美化图集 9/1263=0.0071；资讯长文 4/3309=0.0012（排除）
+	if ( count( $imgs ) >= max( 1, (int) hlx_opt( 'image_post_min_images', 3 ) ) && $density >= 0.005 ) {
 		return true;
 	}
 
@@ -3000,6 +3025,8 @@ function hlx_publish_post( array $post ): int|false {
 
 	// 元数据
 	update_post_meta( $article_id, '_hlx_post_id', $post_id );
+	// 内容指纹：供「同步原帖改动」快速比对，避免无意义更新
+	update_post_meta( $article_id, '_hlx_content_hash', md5( (string) ( $post['detail'] ?? '' ) ) );
 	update_post_meta( $article_id, '_hlx_reply_count', isset( $post['commentCount'] ) ? $post['commentCount'] : 0 );
 	update_post_meta( $article_id, '_hlx_praise', isset( $post['praise'] ) ? $post['praise'] : 0 );
 	if ( ! empty( $post['user']['nick'] ) ) {
@@ -3643,9 +3670,12 @@ function hlx_update_published_post( int $article_id ): array {
 		return array( 'ok' => false, 'msg' => '拉取原帖失败' );
 	}
 
-	// 记录旧内容指纹，避免无意义更新
+	// 记录旧内容指纹：相同则说明原帖没更新，直接跳过（省全部后续处理）
 	$old_hash = (string) get_post_meta( $article_id, '_hlx_content_hash', true );
 	$new_hash = md5( (string) $detail['detail'] );
+	if ( '' !== $old_hash && $old_hash === $new_hash ) {
+		return array( 'ok' => true, 'changed' => false, 'msg' => '原帖无变化' );
+	}
 
 	$html = wpautop( $detail['detail'] );
 
@@ -3761,10 +3791,9 @@ function hlx_update_published_post( int $article_id ): array {
 	// 分类/专题同步
 	hlx_assign_terms( $article_id, $detail );
 
-	$changed = ( $old_hash !== $new_hash );
-	hlx_log( sprintf( '🔄 更新文章 #%d（来源帖 %d）%s', $article_id, $origin, $changed ? '内容有变化' : '内容无变化' ) );
+	hlx_log( sprintf( '🔄 更新文章 #%d（来源帖 %d）内容有变化', $article_id, $origin ) );
 
-	return array( 'ok' => true, 'msg' => $changed ? '已更新' : '内容无变化' );
+	return array( 'ok' => true, 'changed' => true, 'msg' => '已更新' );
 }
 
 /* ==================================================================
@@ -4512,17 +4541,45 @@ function hlx_ajax_batch_posts(): void {
 			break;
 
 		case 'republish':
+			$changed_n = 0;
 			foreach ( $ids as $aid ) {
 				$result = hlx_update_published_post( $aid );
-				if ( $result['ok'] ) {
+				if ( ! empty( $result['changed'] ) ) {
 					$ok_n++;
+					$changed_n++;
+				} elseif ( ! empty( $result['ok'] ) ) {
+					// 原帖无变化，跳过不写入
 				} else {
 					$fail_n++;
 					$msgs[] = $result['msg'];
 				}
 			}
-			$msgs[] = '已更新 ' . $ok_n . ' 篇';
+			$msgs[] = sprintf( '检查 %d 篇：更新 %d，无变化 %d', $ok_n + $fail_n, $changed_n, $ok_n + $fail_n - $changed_n );
 			break;
+
+		case 'check':
+			$changed = array();
+			foreach ( $ids as $aid ) {
+				$origin = (int) get_post_meta( $aid, '_hlx_post_id', true );
+				if ( ! $origin ) {
+					continue;
+				}
+				$detail = hlx_post_detail( $origin );
+				if ( ! $detail ) {
+					continue;
+				}
+				$old_hash = (string) get_post_meta( $aid, '_hlx_content_hash', true );
+				$new_hash = md5( (string) $detail['detail'] );
+				if ( '' !== $old_hash && $old_hash !== $new_hash ) {
+					$changed[] = array( 'id' => $aid, 'title' => get_the_title( $aid ) );
+				}
+				usleep( 200000 );
+			}
+			wp_send_json_success( array(
+				'changed' => $changed,
+				'checked' => count( $ids ),
+				'message' => sprintf( '检查 %d 篇，%d 篇原帖有改动', count( $ids ), count( $changed ) ),
+			) );
 
 		default:
 			wp_send_json_error( array( 'message' => '未知操作' ) );
@@ -6176,8 +6233,9 @@ function hlx_admin_page(): void {
 							<?php endforeach; ?>
 						</select>
 						<button type="button" class="button" id="hlx-mg-move">移动</button>
-						<button type="button" class="button" id="hlx-mg-update">🔄 重新同步内容</button>
-						<button type="button" class="button hlx-danger" id="hlx-mg-del">🗑 删除</button>
+						<button type="button" class="button" id="hlx-mg-check">🔍 检查原帖改动</button>
+						<button type="button" class="button button-primary" id="hlx-mg-update" style="display:none">同步有更新的（<span id="hlx-mg-chg-n">0</span>）</button>
+						<button type="button" class="button hlx-danger" id="hlx-mg-del">删除</button>
 					</div>
 
 					<div class="hlx-table-scroll">
@@ -6421,9 +6479,8 @@ function hlx_admin_page(): void {
 	.hlx-title .hlx-ver{background:var(--hlx-primary-light);color:var(--hlx-primary);border-radius:4px;font-size:11px;padding:1px 7px;font-weight:600}
 	.hlx-subtitle{font-size:12px;color:var(--hlx-muted);margin-top:3px}
 
-	/* ===== 页签面板（全部常驻，JS 切换） ===== */
-	.hlx-tab-panel{display:none}
-	.hlx-tab-panel.is-shown{display:block;animation:hlxFade .16s ease}
+	/* ===== 页签面板（PHP 输出内联 display，JS 切换内联样式） ===== */
+	.hlx-tab-panel.is-shown{animation:hlxFade .16s ease}
 	@keyframes hlxFade{from{opacity:0}to{opacity:1}}
 
 	/* ===== 布局：左侧竖向导航 ===== */
@@ -6612,6 +6669,8 @@ function hlx_admin_page(): void {
 	.hlx-manage-bar select{max-width:200px}
 	.hlx-danger{color:var(--hlx-danger)!important;border-color:var(--hlx-danger)!important}
 	#hlx-mg-table td{font-size:13px}
+	#hlx-mg-table tr.hlx-changed{background:var(--hlx-warning-light)}
+	#hlx-mg-table tr.hlx-changed td:first-child{border-left:3px solid var(--hlx-warning)}
 	#hlx-mg-table .hlx-mg-item{margin:0}
 
 	/* ===== 下拉加载失败态 ===== */
@@ -7040,20 +7099,67 @@ function hlx_admin_page(): void {
 			});
 		}
 
+		/* 检查原帖改动：标记有更新的行 */
+		var mgCheck = document.getElementById('hlx-mg-check');
+		var changedIds = [];
+		if(mgCheck){
+			mgCheck.addEventListener('click', function(){
+				var ids = hlxMgSelected();
+				if(!ids.length){ toast('请先勾选要检查的文章', 'err'); return; }
+				mgCheck.disabled = true;
+				mgCheck.textContent = '检查中…';
+				var fd = new FormData();
+				fd.set('action', 'hlx_batch_posts');
+				fd.set('op', 'check');
+				fd.set('nonce', hlxTaskNonce());
+				fd.set('ids', JSON.stringify(ids));
+				ajaxPost(fd).then(function(r){
+					mgCheck.disabled = false;
+					mgCheck.textContent = '🔍 检查原帖改动';
+					var d = (r.j && r.j.data) ? r.j.data : {};
+					if(!(r.j && r.j.success)){ toast('✗ ' + (d.message || '失败'), 'err'); return; }
+					// 清除旧标记
+					document.querySelectorAll('#hlx-mg-table tr').forEach(function(tr){ tr.classList.remove('hlx-changed'); });
+					changedIds = (d.changed || []).map(function(x){ return String(x.id); });
+					changedIds.forEach(function(id){
+						var tr = document.querySelector('#hlx-mg-table tr[data-id="' + id + '"]');
+						if(tr){ tr.classList.add('hlx-changed'); }
+					});
+					var updBtn2 = document.getElementById('hlx-mg-update');
+					if(updBtn2) updBtn2.style.display = changedIds.length ? 'inline-flex' : 'none';
+					var nEl = document.getElementById('hlx-mg-chg-n');
+					if(nEl) nEl.textContent = changedIds.length;
+					toast('✓ ' + (d.message || '检查完成'), 'ok');
+				}).catch(function(e){
+					mgCheck.disabled = false;
+					mgCheck.textContent = '🔍 检查原帖改动';
+					toast('✗ ' + e.message, 'err');
+				});
+			});
+		}
+
+		/* 同步：只同步检查出有改动的 */
 		var mgUpdate = document.getElementById('hlx-mg-update');
 		if(mgUpdate){
 			mgUpdate.addEventListener('click', function(){
+				if(!changedIds.length){ toast('没有检查出有改动的文章', 'err'); return; }
+				if(!confirm('确定同步 ' + changedIds.length + ' 篇有改动的文章？')) return;
 				mgUpdate.disabled = true;
 				mgUpdate.textContent = '同步中…';
-				hlxMgBatch('republish').then(function(r){
+				var fd = new FormData();
+				fd.set('action', 'hlx_batch_posts');
+				fd.set('op', 'republish');
+				fd.set('nonce', hlxTaskNonce());
+				fd.set('ids', JSON.stringify(changedIds));
+				ajaxPost(fd).then(function(r){
 					mgUpdate.disabled = false;
-					mgUpdate.textContent = '🔄 重新同步内容';
+					mgUpdate.textContent = '同步有更新的（0）';
 					var d = (r.j && r.j.data) ? r.j.data : {};
-					if(r.j && r.j.success){ toast('✓ ' + (d.message || '完成'), 'ok'); }
+					if(r.j && r.j.success){ toast('✓ ' + (d.message || '完成'), 'ok'); changedIds = []; }
 					else { toast('✗ ' + (d.message || '失败'), 'err'); }
 				}).catch(function(e){
 					mgUpdate.disabled = false;
-					mgUpdate.textContent = '🔄 重新同步内容';
+					mgUpdate.textContent = '立即更新';
 					toast('✗ ' + e.message, 'err');
 				});
 			});
