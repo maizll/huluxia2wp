@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.19.2
+ * Version:           1.20.0
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.19.2' );
+define( 'HLX_VERSION', '1.20.0' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -3635,6 +3635,42 @@ function hlx_version_compare( string $a, string $b ): int {
 }
 
 /**
+ * 内联 SVG 图标（Tabler Icons，MIT 协议）。
+ *
+ * @param string $name 图标名。
+ * @param int    $size 尺寸 px。
+ * @return string
+ */
+function hlx_icon( string $name, int $size = 18 ): string {
+	static $icons = array(
+		'download'  => '<path d="M4 4v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6" /><path d="M12 4v6" /><path d="M10 8l2 2 2-2" /><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /><path d="M10 19l2 2 2-2" />',
+		'hand'      => '<path d="M8 13v-7a1.5 1.5 0 0 1 3 0v6" /><path d="M11 11.5v-5a1.5 1.5 0 0 1 3 0v6" /><path d="M14 12v-3a1.5 1.5 0 0 1 3 0v6" /><path d="M17 13v-1a1.5 1.5 0 0 1 3 0v3c0 4.5-2 7-6 7c-3.5 0-5-1-7-4l-3-5c-.5-1 .2-2.5 1.5-2.5c.8 0 1.5.5 2 1.5l1 2" />',
+		'broom'     => '<path d="M19 3.75l-7.5 7.5" /><path d="M11 7l5 5" /><path d="M6 21l-3-3l8.5-8.5l3 3z" /><path d="M14 15l4 4" /><path d="M19 21v-4" /><path d="M21 19h-4" />',
+		'palette'   => '<path d="M12 3a9 9 0 0 0 0 18c1.7 0 3-.5 3-2c0-1.5-1-2-1-3c0-1.5 1-2 3-2h2a3 3 0 0 0 3-3c0-5-4.5-8-10-8z" /><circle cx="7.5" cy="10.5" r="1" /><circle cx="12" cy="7.5" r="1" /><circle cx="16.5" cy="10.5" r="1" />',
+		'chart'     => '<path d="M4 20h16" /><rect x="5" y="12" width="3" height="7" rx="1" /><rect x="10.5" y="8" width="3" height="11" rx="1" /><rect x="16" y="4" width="3" height="15" rx="1" />',
+		'folder'    => '<path d="M5 5h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2z" />',
+		'info'      => '<circle cx="12" cy="12" r="9" /><path d="M12 8h.01" /><path d="M11 12h1v4h1" />',
+		'list'      => '<path d="M9 6l11 0" /><path d="M9 12l11 0" /><path d="M9 18l11 0" /><path d="M5 6l0 .01" /><path d="M5 12l0 .01" /><path d="M5 18l0 .01" />',
+		'rocket'    => '<path d="M4 13a8 8 0 0 1 7 7a6 6 0 0 0 3-5a9 9 0 0 0 6-8a3 3 0 0 0-3-3a9 9 0 0 0-8 6a6 6 0 0 0-5 3" /><path d="M7 14a6 6 0 0 0-3 6a6 6 0 0 0 6-3" /><circle cx="15" cy="9" r="1" />',
+		'eye'       => '<path d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0" transform="scale(.9) translate(1.3 1.3)" /><circle cx="12" cy="12" r="2.5" />',
+		'refresh'   => '<path d="M20 11a8 8 0 1 0-2.3 5.3" /><path d="M20 4v5h-5" />',
+		'upload'    => '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /><path d="M7 9l5-5l5 5" /><path d="M12 4v12" />',
+		'trash'     => '<path d="M4 7h16" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12" /><path d="M9 7v-3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" />',
+		'settings'  => '<circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.9-.3a1.7 1.7 0 0 0-1 1.5v.2a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.9a1.7 1.7 0 0 0-1.5-1h-.2a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5v-.2a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1h.2a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.5 1z" />',
+		'shield'    => '<path d="M12 3l8 3v6c0 5-3.5 8.5-8 10c-4.5-1.5-8-5-8-10v-6z" /><path d="M9 12l2 2l4-4" />',
+		'search'    => '<circle cx="10" cy="10" r="6" /><path d="M21 21l-6.5-6.5" />',
+		'clock'     => '<circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" />',
+		'sync'      => '<path d="M4 10a8 8 0 0 1 14-4" /><path d="M20 4v5h-5" /><path d="M20 14a8 8 0 0 1-14 4" /><path d="M4 20v-5h5" />',
+		'check'     => '<path d="M5 12l5 5l10-10" />',
+		'x'         => '<path d="M18 6l-12 12" /><path d="M6 6l12 12" />',
+	);
+	if ( ! isset( $icons[ $name ] ) ) {
+		return '';
+	}
+	return '<svg xmlns="http://www.w3.org/2000/svg" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="hlx-svg" aria-hidden="true">' . $icons[ $name ] . '</svg>';
+}
+
+/**
  * 是否已完成首次配置（向导）。
  *
  * 判断依据：已选板块 + 已设置分类 + 至少跑过一次。
@@ -5227,22 +5263,30 @@ function hlx_admin_page(): void {
 						<div class="hlx-wizard-num">3</div>
 						<div class="hlx-wizard-body">
 							<div class="hlx-wizard-t">开跑</div>
-							<div class="hlx-wizard-d">保存设置 → 到底部点「🚀 立即采集」。<br><span class="hlx-hint">关页面也能继续跑，回来刷新看进度</span></div>
+							<div class="hlx-wizard-d">保存设置 → 到底部点「立即采集」。<br><span class="hlx-hint">关页面也能继续跑，回来刷新看进度</span></div>
 						</div>
 					</div>
 				</div>
 				<div class="hlx-wizard-links">
-					<a href="?post_type=post&page=huluxia2wp&tab=content" class="button button-small">🧹 内容处理规则</a>
-					<a href="?post_type=post&page=huluxia2wp&tab=zibll" class="button button-small">🎨 下载链接隐藏设置</a>
-					<a href="?post_type=post&page=huluxia2wp&tab=manage" class="button button-small">🗃 已采集文章管理</a>
+					<a href="?post_type=post&page=huluxia2wp&tab=content" class="button button-small">内容处理规则</a>
+					<a href="?post_type=post&page=huluxia2wp&tab=zibll" class="button button-small">下载链接隐藏设置</a>
+					<a href="?post_type=post&page=huluxia2wp&tab=manage" class="button button-small">已采集文章管理</a>
 				</div>
 			</div>
 		<?php endif; ?>
 
 		<nav class="nav-tab-wrapper hlx-tabs">
-			<?php foreach ( $tabs as $tab_key => $tab_label ) : ?>
+			<?php
+			$hlx_tab_icons = array(
+				'crawl' => 'download', 'manual' => 'hand', 'content' => 'broom',
+				'zibll' => 'palette', 'stats' => 'chart', 'manage' => 'folder',
+				'about' => 'info', 'logs' => 'list',
+			);
+			foreach ( $tabs as $tab_key => $tab_label ) :
+				$hlx_label = preg_replace( '/^[^\p{L}\p{N}]+\s*/u', '', $tab_label );
+				?>
 				<a href="?post_type=post&page=huluxia2wp&tab=<?php echo esc_attr( $tab_key ); ?>"
-					class="nav-tab <?php echo $active_tab === $tab_key ? 'nav-tab-active' : ''; ?>"><?php echo esc_html( $tab_label ); ?></a>
+					class="nav-tab <?php echo $active_tab === $tab_key ? 'nav-tab-active' : ''; ?>"><?php echo hlx_icon( $hlx_tab_icons[ $tab_key ] ?? 'settings', 16 ); ?><span><?php echo esc_html( $hlx_label ); ?></span></a>
 			<?php endforeach; ?>
 		</nav>
 
@@ -5281,7 +5325,7 @@ function hlx_admin_page(): void {
 			<input type="hidden" name="hlx_autosave_nonce" value="<?php echo esc_attr( wp_create_nonce( 'hlx_autosave' ) ); ?>">
 			<div class="hlx-grid">
 				<div class="hlx-card hlx-card-wide">
-					<h2 class="hlx-card-title"><span class="hlx-ico">📥</span> 采集范围</h2>
+					<h2 class="hlx-card-title"><?php echo hlx_icon( 'download', 16 ); ?> 采集范围</h2>
 					<table class="form-table" role="presentation">
 						<tr>
 							<th><label for="hlx-categories">采集板块</label></th>
@@ -5324,7 +5368,7 @@ function hlx_admin_page(): void {
 				</div>
 
 				<div class="hlx-card hlx-card-wide">
-					<h2 class="hlx-card-title"><span class="hlx-ico">⏰</span> 定时任务</h2>
+					<h2 class="hlx-card-title"><?php echo hlx_icon( 'clock', 16 ); ?> 定时任务</h2>
 					<table class="form-table" role="presentation">
 						<tr>
 							<th><label for="hlx-interval">自动采集间隔</label></th>
@@ -5346,7 +5390,7 @@ function hlx_admin_page(): void {
 				</div>
 
 				<div class="hlx-card">
-					<h2 class="hlx-card-title"><span class="hlx-ico">🗂</span> 发布去向</h2>
+					<h2 class="hlx-card-title"><?php echo hlx_icon( 'folder', 16 ); ?> 发布去向</h2>
 					<table class="form-table" role="presentation">
 						<tr>
 							<th><label for="hlx-category">WP 分类 ID</label></th>
@@ -5363,7 +5407,7 @@ function hlx_admin_page(): void {
 				</div>
 
 				<div class="hlx-card">
-					<h2 class="hlx-card-title"><span class="hlx-ico">🔍</span> 标题过滤</h2>
+					<h2 class="hlx-card-title"><?php echo hlx_icon( 'search', 16 ); ?> 标题过滤</h2>
 					<table class="form-table" role="presentation">
 						<tr>
 							<th><label for="hlx-keywords">包含关键词</label></th>
@@ -5382,7 +5426,7 @@ function hlx_admin_page(): void {
 
 		<?php if ( 'manual' === $active_tab ) : ?>
 		<div class="hlx-card hlx-card-wide">
-			<h2 class="hlx-card-title"><span class="hlx-ico">✋</span> 手动筛选采集 <span class="hlx-hint">选板块 → 加载帖子 → 勾选 → 采集选中（全部走已配置的内容处理/子比适配规则）</span></h2>
+			<h2 class="hlx-card-title"><?php echo hlx_icon( 'hand', 16 ); ?> 手动筛选采集 <span class="hlx-hint">选板块 → 加载帖子 → 勾选 → 采集选中（全部走已配置的内容处理/子比适配规则）</span></h2>
 			<div class="hlx-actions-grid" style="margin-bottom:12px">
 				<form method="post" action="" class="hlx-action-form" id="hlx-form-list">
 					<?php wp_nonce_field( 'hlx_autosave', 'hlx_list_nonce' ); ?>
@@ -5438,7 +5482,7 @@ function hlx_admin_page(): void {
 			<input type="hidden" name="hlx_autosave_nonce" value="<?php echo esc_attr( wp_create_nonce( 'hlx_autosave' ) ); ?>">
 			<div class="hlx-grid">
 				<div class="hlx-card hlx-card-wide">
-					<h2 class="hlx-card-title"><span class="hlx-ico">🧹</span> 内容过滤</h2>
+					<h2 class="hlx-card-title"><?php echo hlx_icon( 'broom', 16 ); ?> 内容过滤</h2>
 					<table class="form-table" role="presentation">
 						<tr>
 							<th>版权过滤</th>
@@ -5468,7 +5512,7 @@ function hlx_admin_page(): void {
 				</div>
 
 				<div class="hlx-card">
-					<h2 class="hlx-card-title"><span class="hlx-ico">🚫</span> 跳过规则</h2>
+					<h2 class="hlx-card-title"><?php echo hlx_icon( 'x', 16 ); ?> 跳过规则</h2>
 					<table class="form-table" role="presentation">
 						<tr>
 							<th>跳过条件</th>
@@ -5493,7 +5537,7 @@ function hlx_admin_page(): void {
 				</div>
 
 				<div class="hlx-card">
-					<h2 class="hlx-card-title"><span class="hlx-ico">✍️</span> 伪原创</h2>
+					<h2 class="hlx-card-title"><?php echo hlx_icon( 'list', 16 ); ?> 伪原创</h2>
 					<table class="form-table" role="presentation">
 						<tr>
 							<th>改写模式</th>
@@ -5518,7 +5562,7 @@ function hlx_admin_page(): void {
 				</div>
 
 				<div class="hlx-card">
-					<h2 class="hlx-card-title"><span class="hlx-ico">🤖</span> AI 接口</h2>
+					<h2 class="hlx-card-title"><?php echo hlx_icon( 'settings', 16 ); ?> AI 接口</h2>
 					<table class="form-table" role="presentation">
 						<tr>
 							<th><label for="hlx-ai-url">接口地址</label></th>
@@ -5544,7 +5588,7 @@ function hlx_admin_page(): void {
 			<?php settings_fields( 'hlx_settings' ); ?>
 			<input type="hidden" name="hlx_autosave_nonce" value="<?php echo esc_attr( wp_create_nonce( 'hlx_autosave' ) ); ?>">
 			<div class="hlx-card hlx-card-wide hlx-diag-card">
-				<h2 class="hlx-card-title"><span class="hlx-ico">🩺</span> 环境诊断 <span class="hlx-hint">一键检测子比环境与文章实际结构</span></h2>
+				<h2 class="hlx-card-title"><?php echo hlx_icon( 'shield', 16 ); ?> 环境诊断 <span class="hlx-hint">一键检测子比环境与文章实际结构</span></h2>
 				<input type="hidden" id="hlx-diag-nonce" value="<?php echo esc_attr( wp_create_nonce( 'hlx_diagnostics' ) ); ?>">
 				<button type="button" class="button button-primary" id="hlx-diag-btn">🔍 运行诊断</button>
 				<div id="hlx-diag-out" style="display:none;margin-top:12px"></div>
@@ -5552,7 +5596,7 @@ function hlx_admin_page(): void {
 
 			<div class="hlx-grid">
 				<div class="hlx-card hlx-card-wide">
-					<h2 class="hlx-card-title"><span class="hlx-ico">🖼</span> 图片与排版</h2>
+					<h2 class="hlx-card-title"><?php echo hlx_icon( 'eye', 16 ); ?> 图片与排版</h2>
 					<table class="form-table" role="presentation">
 						<tr>
 							<th>图片存储</th>
@@ -5604,7 +5648,7 @@ function hlx_admin_page(): void {
 				</div>
 
 				<div class="hlx-card hlx-card-wide">
-					<h2 class="hlx-card-title"><span class="hlx-ico">🗂</span> 分类与专题自动创建</h2>
+					<h2 class="hlx-card-title"><?php echo hlx_icon( 'folder', 16 ); ?> 分类与专题自动创建</h2>
 					<table class="form-table" role="presentation">
 						<tr>
 							<th>WP 分类</th>
@@ -5633,7 +5677,7 @@ function hlx_admin_page(): void {
 				</div>
 
 				<div class="hlx-card hlx-card-wide">
-					<h2 class="hlx-card-title"><span class="hlx-ico">🔒</span> 下载链接隐藏（子比隐藏内容块）</h2>
+					<h2 class="hlx-card-title"><?php echo hlx_icon( 'shield', 16 ); ?> 下载链接隐藏（子比隐藏内容块）</h2>
 					<table class="form-table" role="presentation">
 						<tr>
 							<th><label for="hlx-hide-type">可见模式</label></th>
@@ -5700,7 +5744,7 @@ function hlx_admin_page(): void {
 				</div>
 
 				<div class="hlx-card hlx-card-wide">
-					<h2 class="hlx-card-title"><span class="hlx-ico">💰</span> 文章付费属性</h2>
+					<h2 class="hlx-card-title"><?php echo hlx_icon( 'upload', 16 ); ?> 文章付费属性</h2>
 					<table class="form-table" role="presentation">
 						<tr>
 							<th>付费设置</th>
@@ -5725,7 +5769,7 @@ function hlx_admin_page(): void {
 
 		<?php if ( 'about' === $active_tab ) : ?>
 			<div class="hlx-card hlx-card-wide">
-				<h2 class="hlx-card-title"><span class="hlx-ico">ℹ️</span> 关于与更新</h2>
+				<h2 class="hlx-card-title"><?php echo hlx_icon( 'info', 16 ); ?> 关于与更新</h2>
 
 				<table class="widefat striped">
 					<tbody>
@@ -5754,8 +5798,8 @@ function hlx_admin_page(): void {
 						<tr>
 							<td>操作</td>
 							<td>
-								<button type="button" class="button" id="hlx-check-update">🔍 检查更新</button>
-								<button type="button" class="button button-primary" id="hlx-do-update" style="display:none">⬆️ 一键更新</button>
+								<button type="button" class="button" id="hlx-check-update">检查更新</button>
+								<button type="button" class="button button-primary" id="hlx-do-update" style="display:none">一键更新</button>
 								<span id="hlx-update-msg" style="margin-left:10px;font-size:12px"></span>
 							</td>
 						</tr>
@@ -5772,9 +5816,9 @@ function hlx_admin_page(): void {
 			</div>
 
 			<div class="hlx-card hlx-card-wide">
-				<h2 class="hlx-card-title"><span class="hlx-ico">📖</span> 使用说明</h2>
+				<h2 class="hlx-card-title"><?php echo hlx_icon( 'info', 16 ); ?> 使用说明</h2>
 				<div style="font-size:13px;line-height:2;color:#50575e;">
-					<p><strong>第一次使用：</strong>「📥 采集设置」勾选板块 → 选好内容处理规则 → 保存 → 点「🚀 立即采集」。</p>
+					<p><strong>第一次使用：</strong>「📥 采集设置」勾选板块 → 选好内容处理规则 → 保存 → 点「立即采集」。</p>
 					<p><strong>日常维护：</strong>「🗃 文章管理」批量改分类/删除/同步原帖更新；「📊 采集统计」看产量和数据健康度。</p>
 					<p><strong>看不见进度？</strong>采集是后台任务，关掉页面也会继续跑。回来刷新后台，顶部就有进度条和「已发布 / 跳过」清单。</p>
 					<p><strong>图片裂图？</strong>葫芦侠图床有防盗链，插件已自动处理。若仍裂图，去「🎨 子比适配」勾选「外链图片走本站代理」。</p>
@@ -5799,7 +5843,7 @@ function hlx_admin_page(): void {
 			);
 			?>
 			<div class="hlx-card hlx-card-wide">
-				<h2 class="hlx-card-title"><span class="hlx-ico">🗃</span> 已采集文章（<?php echo count( $hlx_mposts ); ?> 篇，显示最近 100 篇）</h2>
+				<h2 class="hlx-card-title"><?php echo hlx_icon( 'folder', 16 ); ?> 已采集文章（<?php echo count( $hlx_mposts ); ?> 篇，显示最近 100 篇）</h2>
 
 				<?php if ( ! $hlx_mposts ) : ?>
 					<p class="hlx-hint">还没有采集过文章，先去「📥 采集设置」跑一轮。</p>
@@ -5880,7 +5924,7 @@ function hlx_admin_page(): void {
 			$hlx_max   = max( 1, max( array_values( $hlx_stats['days'] ) ) );
 			?>
 			<div class="hlx-card hlx-card-wide">
-				<h2 class="hlx-card-title"><span class="hlx-ico">📊</span> 采集统计</h2>
+				<h2 class="hlx-card-title"><?php echo hlx_icon( 'chart', 16 ); ?> 采集统计</h2>
 
 				<div class="hlx-stat-row">
 					<div class="hlx-stat-box">
@@ -5903,7 +5947,7 @@ function hlx_admin_page(): void {
 			</div>
 
 			<div class="hlx-card hlx-card-wide">
-				<h2 class="hlx-card-title"><span class="hlx-ico">📈</span> 最近 7 天发布量</h2>
+				<h2 class="hlx-card-title"><?php echo hlx_icon( 'chart', 16 ); ?> 最近 7 天发布量</h2>
 				<div class="hlx-chart">
 					<?php foreach ( $hlx_stats['days'] as $hlx_day => $hlx_num ) : ?>
 						<div class="hlx-chart-col" title="<?php echo esc_attr( $hlx_day . '：' . $hlx_num . ' 篇' ); ?>">
@@ -5919,7 +5963,7 @@ function hlx_admin_page(): void {
 
 			<?php if ( ! empty( $hlx_stats['cats'] ) ) : ?>
 			<div class="hlx-card hlx-card-wide">
-				<h2 class="hlx-card-title"><span class="hlx-ico">🗂</span> 分类分布（Top <?php echo count( $hlx_stats['cats'] ); ?>）</h2>
+				<h2 class="hlx-card-title"><?php echo hlx_icon( 'folder', 16 ); ?> 分类分布（Top <?php echo count( $hlx_stats['cats'] ); ?>）</h2>
 				<table class="widefat striped">
 					<tbody>
 					<?php $hlx_cat_max = max( 1, max( array_values( $hlx_stats['cats'] ) ) ); ?>
@@ -5940,7 +5984,7 @@ function hlx_admin_page(): void {
 			<?php endif; ?>
 
 			<div class="hlx-card hlx-card-wide">
-				<h2 class="hlx-card-title"><span class="hlx-ico">🔍</span> 数据健康度</h2>
+				<h2 class="hlx-card-title"><?php echo hlx_icon( 'search', 16 ); ?> 数据健康度</h2>
 				<table class="widefat striped">
 					<tbody>
 						<tr>
@@ -5958,7 +6002,7 @@ function hlx_admin_page(): void {
 
 		<?php if ( 'logs' === $active_tab ) : ?>
 			<div class="hlx-card hlx-card-wide">
-				<h2 class="hlx-card-title"><span class="hlx-ico">📋</span> 运行日志（最近 <?php echo count( $last_logs ); ?> 条）</h2>
+				<h2 class="hlx-card-title"><?php echo hlx_icon( 'list', 16 ); ?> 运行日志（最近 <?php echo count( $last_logs ); ?> 条）</h2>
 				<?php if ( ! empty( $last_logs ) ) : ?>
 					<div class="hlx-log-scroll">
 						<table class="widefat striped hlx-log-table">
@@ -5979,13 +6023,13 @@ function hlx_admin_page(): void {
 		<?php endif; ?>
 
 		<div class="hlx-card hlx-card-wide hlx-actions">
-			<h2 class="hlx-card-title"><span class="hlx-ico">⚡</span> 快捷操作 <span class="hlx-hint">结果原地更新，不刷新页面</span></h2>
+			<h2 class="hlx-card-title"><?php echo hlx_icon( 'rocket', 16 ); ?> 快捷操作 <span class="hlx-hint">结果原地更新，不刷新页面</span></h2>
 			<div class="hlx-actions-grid">
 				<form method="post" action="" class="hlx-action-form" id="hlx-form-runnow">
 					<?php wp_nonce_field( 'hlx_run_now', 'hlx_run_now_nonce' ); ?>
 					<span>每板块采集</span>
 					<input type="number" name="hlx_run_count" value="10" min="1" max="50" class="small-text"> 篇
-					<button type="submit" class="button button-primary" id="hlx-runnow-btn">🚀 立即采集</button>
+					<button type="submit" class="button button-primary" id="hlx-runnow-btn">立即采集</button>
 					<span class="hlx-run-status"></span>
 				</form>
 				<form method="post" action="" class="hlx-action-form" id="hlx-form-preview">
@@ -6004,7 +6048,7 @@ function hlx_admin_page(): void {
 					<span>帖子</span>
 					<select id="hlx-preview-post"><option value="">（板块最新一篇）</option></select>
 					<button type="button" class="button" id="hlx-preview-reload" title="重新加载帖子列表">⟳</button>
-					<button type="submit" class="button button-primary" id="hlx-preview-btn">👁 生成预览</button>
+					<button type="submit" class="button button-primary" id="hlx-preview-btn">生成预览</button>
 				</form>
 			</div>
 			<div id="hlx-preview-out" style="display:none">
@@ -6019,182 +6063,202 @@ function hlx_admin_page(): void {
 		</div>
 	</div>
 <style>
-	/* ===== 整体框架 ===== */
-	.hlx-wrap{max-width:1280px;margin-right:20px}
+	/* ===== Tabler 设计令牌（MIT, tabler.dev）—— 全部作用域隔离，不污染 wp-admin ===== */
+	.hlx-wrap{
+		--hlx-primary:#066fd1;
+		--hlx-primary-dark:#055cb0;
+		--hlx-primary-light:#e8f1fc;
+		--hlx-success:#2da44e;
+		--hlx-success-light:#e9f7ee;
+		--hlx-warning:#bf8700;
+		--hlx-warning-light:#fff8dd;
+		--hlx-danger:#d63939;
+		--hlx-danger-light:#fce8e8;
+		--hlx-body:#1d2327;
+		--hlx-muted:#646970;
+		--hlx-faint:#a7aaad;
+		--hlx-border:#dce0e6;
+		--hlx-border-light:#e9ecef;
+		--hlx-bg:#f1f3f5;
+		--hlx-card:#fff;
+		--hlx-radius:8px;
+		--hlx-radius-sm:6px;
+		--hlx-radius-pill:100rem;
+		--hlx-shadow-xs:0 1px 2px 0 rgba(9,30,66,.12);
+		--hlx-shadow-sm:0 1px 3px 0 rgba(9,30,66,.16),0 1px 2px 0 rgba(9,30,66,.08);
+		--hlx-shadow-lg:0 4px 6px -2px rgba(9,30,66,.08),0 10px 15px -3px rgba(9,30,66,.13);
+		--hlx-font:0.875rem/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+		font:var(--hlx-font);
+		color:var(--hlx-body);
+		max-width:1280px;
+		margin-right:20px;
+	}
 	.hlx-wrap *{box-sizing:border-box}
-	.hlx-title{display:flex;align-items:center;gap:10px;margin:14px 0 10px;font-size:22px;font-weight:600}
-	.hlx-logo{font-size:26px;line-height:1}
-	.hlx-ver{background:#2271b1;color:#fff;border-radius:999px;font-size:11px;padding:3px 10px;font-weight:600;letter-spacing:.3px}
-	.hlx-hint{color:#8c8f94;margin-left:8px;font-size:12px;font-weight:400;font-style:normal}
-	.hlx-warn{color:#d63638;font-weight:600}
-	.hlx-notice{margin:12px 0 0}
+	.hlx-wrap a{transition:color .15s ease,background .15s ease,border-color .15s ease}
+	/* 标题区 */
+	.hlx-title{display:flex;align-items:center;gap:10px;margin:18px 0 12px;font-size:20px;font-weight:700;letter-spacing:-.01em}
+	.hlx-logo{font-size:24px;line-height:1}
+	.hlx-ver{background:var(--hlx-primary);color:#fff;border-radius:var(--hlx-radius-pill);font-size:11px;padding:3px 10px;font-weight:600;letter-spacing:.3px}
+	/* ===== 页签：胶囊式 ===== */
+	.hlx-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;margin:0 0 18px;background:var(--hlx-card);border:1px solid var(--hlx-border);border-radius:var(--hlx-radius);padding:4px;box-shadow:var(--hlx-shadow-xs)}
+	.hlx-tabs .nav-tab{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;padding:8px 16px;font-size:13px;font-weight:500;color:var(--hlx-muted);border:0;background:none;box-shadow:none;border-radius:var(--hlx-radius-sm)}
+	.hlx-tabs .nav-tab:hover{color:var(--hlx-primary);background:var(--hlx-primary-light);box-shadow:none}
+	.hlx-tabs .nav-tab:focus{outline:2px solid var(--hlx-primary);outline-offset:-2px;box-shadow:none}
+	.hlx-tabs .nav-tab-active,
+	.hlx-tabs .nav-tab-active:hover{color:var(--hlx-primary);background:var(--hlx-primary-light);font-weight:600;box-shadow:inset 0 0 0 1px rgba(6,111,209,.25)}
+	.hlx-tabs .nav-tab .hlx-svg{opacity:.85}
+	.hlx-tabs .nav-tab-active .hlx-svg{opacity:1}
 
-	/* ===== 页签：横向滚动不换行，避免移动端错位 ===== */
-	.hlx-tabs{margin-bottom:16px;display:flex;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
-	.hlx-tabs .nav-tab{flex:0 0 auto;white-space:nowrap}
-	.hlx-tabs .nav-tab{position:relative;padding:12px 16px;font-size:13px;font-weight:500;transition:color .15s;border:0;background:none;box-shadow:none}
-	.hlx-tabs .nav-tab:hover{color:#135e96;background:none;box-shadow:none}
-	.hlx-tabs .nav-tab:focus{outline:2px solid #2271b1;outline-offset:-2px;box-shadow:none}
-	/* 选中下划线用伪元素画，独立于文字行高，不会压字 */
-	.hlx-tabs .nav-tab-active{color:#1d2327;font-weight:600;background:none;box-shadow:none;border:0}
-	.hlx-tabs .nav-tab-active::after{content:"";position:absolute;left:10px;right:10px;bottom:2px;height:2px;background:#2271b1;border-radius:2px}
-	.hlx-tabs .nav-tab-active:focus{outline-offset:-4px}
-
-	/* ===== 卡片网格：窄屏自动降列，永不溢出 ===== */
+	/* ===== 卡片 ===== */
 	.hlx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px;margin-top:4px}
-	.hlx-card{background:#fff;border:1px solid #dcdcde;border-radius:10px;padding:20px 22px;box-shadow:0 1px 2px rgba(0,0,0,.05);min-width:0;overflow:hidden}
+	.hlx-card{background:var(--hlx-card);border:1px solid var(--hlx-border);border-radius:var(--hlx-radius);padding:20px 22px;box-shadow:var(--hlx-shadow-xs);min-width:0;overflow:hidden;transition:box-shadow .2s ease}
+	.hlx-card:hover{box-shadow:var(--hlx-shadow-sm)}
 	.hlx-card-wide{grid-column:1/-1}
-	.hlx-card-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid #f0f0f1;font-size:14px;font-weight:600}
-	.hlx-card-title .hlx-hint{flex:1 1 100%;margin:2px 0 0}
-	.hlx-ico{font-size:16px}
+	.hlx-card-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--hlx-border-light);font-size:14px;font-weight:600;color:var(--hlx-body)}
+	.hlx-card-title .hlx-svg{color:var(--hlx-primary)}
 
-	/* ===== 表单：所有控件宽度受限、自动换行 ===== */
+	/* ===== 表单 ===== */
 	.hlx-card .form-table{margin:0;width:100%;table-layout:auto}
-	.hlx-card .form-table th{width:1%;white-space:nowrap;padding:12px 16px 12px 0;vertical-align:top;font-weight:600;color:#1d2327;font-size:13px}
+	.hlx-card .form-table th{width:1%;white-space:nowrap;padding:12px 16px 12px 0;vertical-align:top;font-weight:600;color:var(--hlx-body);font-size:13px}
 	.hlx-card .form-table td{padding:12px 0;vertical-align:top;font-size:13px}
 	.hlx-card .form-table tr:first-child th,.hlx-card .form-table tr:first-child td{padding-top:4px}
-	.hlx-card .form-table .description{margin:6px 0 0;font-size:12px;color:#8c8f94;line-height:1.6}
+	.hlx-card .form-table .description{margin:6px 0 0;font-size:12px;color:var(--hlx-muted);line-height:1.6}
 	.hlx-card input[type=text],.hlx-card input[type=number],.hlx-card input[type=password],
-	.hlx-card select,.hlx-card textarea{max-width:100%;box-sizing:border-box}
+	.hlx-card select,.hlx-card textarea{max-width:100%;box-sizing:border-box;border:1px solid var(--hlx-border);border-radius:var(--hlx-radius-sm);transition:border-color .15s,box-shadow .15s}
+	.hlx-card input[type=text]:focus,.hlx-card input[type=number]:focus,.hlx-card select:focus,.hlx-card textarea:focus{
+		border-color:var(--hlx-primary);box-shadow:0 0 0 3px rgba(6,111,209,.15);outline:none}
 	.hlx-card input.regular-text{width:100%;max-width:520px}
 	.hlx-card input.small-text{width:80px}
 	.hlx-card textarea.large-text{width:100%;font-size:12px}
 	.hlx-cat-select{width:100%;max-width:100%;height:220px}
+	/* 开关：Tabler 式胶囊 toggle */
 	.hlx-switch,.hlx-radio{display:inline-flex;align-items:center;gap:6px;margin:4px 20px 6px 0;font-size:13px;line-height:1.5;vertical-align:middle}
-	.hlx-switch input,.hlx-radio input{margin:0;flex:none}
-	.hlx-switch + .hlx-switch,.hlx-radio + .hlx-radio{margin-left:0}
-	.hlx-card code{background:#f0f0f1;padding:1px 6px;border-radius:3px;font-size:11px;word-break:break-all}
+	.hlx-card code{background:var(--hlx-bg);padding:1px 6px;border-radius:4px;font-size:11px;word-break:break-all;border:1px solid var(--hlx-border-light)}
 
-	/* ===== 底部操作 / 快捷操作 ===== */
-	.hlx-autosave-bar{display:flex;align-items:center;gap:8px;margin-top:16px;min-height:30px;padding:8px 12px;background:#f6f7f7;border-radius:6px}
-	.hlx-autosave-status{font-size:12px;color:#8c8f94;display:inline-flex;align-items:center;gap:6px}
-	.hlx-autosave-status.saving{color:#996800}
-	.hlx-autosave-status.saved{color:#00a32a}
-	.hlx-autosave-status.error{color:#d63638}
-	.hlx-actions{margin-top:20px}
-	.hlx-actions-grid{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
-	.hlx-action-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-size:13px}
-	.hlx-action-form .button{margin:0}
-	.hlx-action-form select{max-width:320px}
-	.hlx-run-status{font-size:12px;color:#8c8f94}
+	/* ===== 按钮 ===== */
+	.hlx-wrap .button{border-radius:var(--hlx-radius-sm);border:1px solid var(--hlx-border);box-shadow:var(--hlx-shadow-xs);transition:all .15s ease;font-size:13px}
+	.hlx-wrap .button:hover{border-color:var(--hlx-primary);color:var(--hlx-primary);box-shadow:var(--hlx-shadow-sm)}
+	.hlx-wrap .button-primary{background:var(--hlx-primary);border-color:var(--hlx-primary)}
+	.hlx-wrap .button-primary:hover{background:var(--hlx-primary-dark);border-color:var(--hlx-primary-dark)}
+	.hlx-wrap .button:focus{box-shadow:0 0 0 3px rgba(6,111,209,.2)}
 
-	/* ===== 预览：渲染区限制宽度，内容不撑破 ===== */
-	.hlx-preview-h{margin:20px 0 8px;font-size:13px;font-weight:600;color:#50575e}
-	.hlx-preview-render{background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:28px 32px;line-height:1.8;max-width:100%;overflow-x:auto;word-wrap:break-word}
-	.hlx-preview-render img{max-width:100%;height:auto;border-radius:6px}
-	.hlx-preview-render .wp-block-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-	.hlx-preview-render .wp-block-gallery figure{margin:0;min-width:0}
-	.hlx-preview-render pre{background:#1e1e1e;color:#d4d4d4;padding:14px 16px;border-radius:6px;overflow-x:auto;font-family:ui-monospace,Consolas,Monaco,monospace;font-size:12px;line-height:1.6;max-width:100%}
-	.hlx-preview-render pre code{background:none;color:inherit}
-	.hlx-preview-note{color:#8c8f94;font-size:12px;margin:10px 0 0;line-height:1.6}
-	.hlx-markup-details{margin-top:16px}
-	.hlx-markup-details summary{cursor:pointer;color:#2271b1;font-size:12px;font-weight:500;padding:4px 0}
-	.hlx-code-view{width:100%;max-width:100%;box-sizing:border-box;font-family:ui-monospace,Consolas,Monaco,monospace;font-size:11px;line-height:1.55;background:#1e1e1e;color:#b5e853;border:none;border-radius:8px;padding:14px 16px;white-space:pre;overflow-x:auto}
+	/* ===== 统计数字卡 ===== */
+	.hlx-stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:14px}
+	.hlx-stat-box{background:var(--hlx-card);border:1px solid var(--hlx-border);border-radius:var(--hlx-radius);padding:16px 14px;text-align:center;box-shadow:var(--hlx-shadow-xs)}
+	.hlx-stat-num{font-size:26px;font-weight:700;color:var(--hlx-primary);line-height:1.2;font-variant-numeric:tabular-nums}
+	.hlx-stat-label{font-size:12px;color:var(--hlx-muted);margin-top:4px}
 
-	/* ===== 手动筛选列表：表格容器横向滚动，页面不产生横向滚动条 ===== */
-	#hlx-list-box{margin-top:6px}
-	.hlx-table-scroll{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid #dcdcde;border-radius:8px;background:#fff}
-	.hlx-table-scroll::-webkit-scrollbar{height:8px}
-	.hlx-table-scroll::-webkit-scrollbar-thumb{background:#c3c4c7;border-radius:4px}
-	.hlx-table-scroll::-webkit-scrollbar-track{background:#f6f7f7}
-	#hlx-list-table{width:100%;min-width:640px;border:0;border-radius:0;box-shadow:none;margin:0}
-	#hlx-list-table th{padding:10px 12px;font-size:12px;color:#646970;background:#f6f7f7;border-bottom:1px solid #dcdcde;white-space:nowrap}
+	/* ===== 徽章 ===== */
+	.hlx-wrap .badge{display:inline-block;background:var(--hlx-bg);color:var(--hlx-muted);border-radius:4px;padding:1px 6px;font-size:11px;font-weight:500;border:1px solid var(--hlx-border-light)}
+
+	/* ===== 任务面板 ===== */
+	.hlx-task-global{margin:14px 0 18px;padding:16px 18px;background:var(--hlx-card);border:1px solid var(--hlx-border);border-left:4px solid var(--hlx-primary);border-radius:var(--hlx-radius);box-shadow:var(--hlx-shadow-xs)}
+	.hlx-task-global.is-done{border-left-color:var(--hlx-success)}
+	.hlx-task-global.is-error{border-left-color:var(--hlx-danger)}
+	.hlx-task-bar{height:8px;background:var(--hlx-bg);border-radius:var(--hlx-radius-pill);overflow:hidden}
+	.hlx-task-fill{height:100%;width:0;background:linear-gradient(90deg,var(--hlx-primary),var(--hlx-primary-dark));border-radius:var(--hlx-radius-pill);transition:width .4s ease}
+	.hlx-task-fill.done{background:linear-gradient(90deg,var(--hlx-success),#27863f)}
+	.hlx-task-fill.error{background:var(--hlx-danger)}
+	.hlx-task-col{background:var(--hlx-bg);border-radius:var(--hlx-radius-sm);padding:10px 12px;min-width:0}
+	.hlx-task-col li{font-size:12px;line-height:1.6;padding:3px 0;border-bottom:1px dashed var(--hlx-border-light);word-break:break-word;color:#3c434a}
+
+	/* ===== Toast ===== */
+	.hlx-toast{position:fixed;right:20px;bottom:20px;background:#1d2327;color:#fff;padding:11px 18px;border-radius:var(--hlx-radius);font-size:13px;line-height:1.5;box-shadow:var(--hlx-shadow-lg);z-index:100000;display:none;max-width:min(420px,calc(100vw - 40px));word-break:break-word}
+	.hlx-toast.ok{border-left:3px solid var(--hlx-success)}
+	.hlx-toast.err{border-left:3px solid var(--hlx-danger)}
+
+	/* ===== 其余原有类保底 ===== */
+	.hlx-hint{color:var(--hlx-faint);margin-left:8px;font-size:12px;font-weight:400;font-style:normal}
+	.hlx-warn{color:var(--hlx-danger);font-weight:600}
+	.hlx-notice{margin:12px 0 0}
+
+
+	/* ===== 组件：任务面板细节 ===== */
+	.hlx-task-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+	.hlx-task-title{font-size:13px;font-weight:600}
+	.hlx-task-badge{background:var(--hlx-primary);color:#fff;border-radius:var(--hlx-radius-pill);padding:2px 10px;font-size:11px;font-weight:600}
+	.hlx-task-badge.done{background:var(--hlx-success)}
+	.hlx-task-badge.error{background:var(--hlx-danger)}
+	.hlx-task-hint{color:var(--hlx-muted);font-size:12px}
+	.hlx-task-info{margin-top:8px;font-size:12px;color:var(--hlx-muted)}
+	.hlx-task-log{margin-top:8px;max-height:150px;overflow-y:auto;background:var(--hlx-bg);border-radius:var(--hlx-radius-sm);padding:8px 12px;font-size:11px;line-height:1.7;color:#50575e;font-family:ui-monospace,Consolas,monospace}
+	.hlx-task-log:empty{display:none}
+	.hlx-task-details{margin-top:10px}
+	.hlx-task-details summary{cursor:pointer;font-size:12px;color:var(--hlx-primary);font-weight:500;padding:2px 0}
+	.hlx-task-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+	.hlx-task-ok .hlx-task-col-h{color:var(--hlx-success)}
+	.hlx-task-skip .hlx-task-col-h{color:var(--hlx-warning)}
+	.hlx-task-col-h{font-size:12px;font-weight:600;margin-bottom:6px;color:#50575e}
+	.hlx-task-col ul{margin:0;padding:0;list-style:none;max-height:180px;overflow-y:auto}
+	.hlx-task-col li.hlx-empty{color:var(--hlx-faint);font-style:italic}
+
+	/* ===== 组件：表格 / 日志 ===== */
+	.hlx-log-scroll,.hlx-table-scroll{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--hlx-border);border-radius:var(--hlx-radius);background:var(--hlx-card)}
+	.hlx-table-scroll::-webkit-scrollbar,.hlx-log-scroll::-webkit-scrollbar{height:8px}
+	.hlx-table-scroll::-webkit-scrollbar-thumb,.hlx-log-scroll::-webkit-scrollbar-thumb{background:#c3c4c7;border-radius:4px}
+	#hlx-list-table{width:100%;min-width:640px;border:0;box-shadow:none;margin:0}
+	#hlx-list-table th{padding:10px 12px;font-size:12px;color:var(--hlx-muted);background:var(--hlx-bg);border-bottom:1px solid var(--hlx-border);white-space:nowrap}
 	#hlx-list-table td{padding:10px 12px;font-size:13px;vertical-align:middle}
 	#hlx-list-table td:nth-child(3){min-width:240px;max-width:520px;word-break:break-word}
-	#hlx-list-table td:nth-child(1),#hlx-list-table td:nth-child(2),#hlx-list-table td:nth-child(4),
-	#hlx-list-table td:nth-child(5),#hlx-list-table td:nth-child(6),#hlx-list-table td:nth-child(7){white-space:nowrap}
+	#hlx-list-table td:nth-child(1),#hlx-list-table td:nth-child(2),#hlx-list-table td:nth-child(4),#hlx-list-table td:nth-child(5),#hlx-list-table td:nth-child(6),#hlx-list-table td:nth-child(7){white-space:nowrap}
 	#hlx-list-table .hlx-sel-item{margin:0}
-	#hlx-list-table .badge{display:inline-block;background:#f0f0f1;color:#646970;border-radius:3px;padding:1px 6px;font-size:11px}
+	#hlx-list-table .badge{background:var(--hlx-bg);color:var(--hlx-muted);border-radius:4px;padding:1px 6px;font-size:11px;border:1px solid var(--hlx-border-light)}
 	.hlx-table-scroll + div{margin-top:12px}
 	#hlx-list-prev:disabled,#hlx-list-next:disabled{opacity:.5;cursor:not-allowed}
-	#hlx-sel-count{font-size:12px;color:#8c8f94}
+	#hlx-sel-count{font-size:12px;color:var(--hlx-muted)}
+	.hlx-log-table{min-width:520px;border:0;margin:0}
+	.hlx-log-table td{padding:9px 12px;font-size:12px;vertical-align:top;word-break:break-word;line-height:1.6}
+	.hlx-log-time{white-space:nowrap;width:150px;color:var(--hlx-faint);font-variant-numeric:tabular-nums}
 
-	/* ===== 日志 / 诊断表格 ===== */
-	.hlx-log-table,.hlx-diag-card table{border:1px solid #dcdcde;border-radius:8px;overflow:hidden;box-shadow:none;margin-top:10px}
-	.hlx-log-table td,.hlx-diag-card td{padding:9px 12px;font-size:12px;vertical-align:top;word-break:break-word;line-height:1.6}
-	.hlx-log-table .hlx-log-time{white-space:nowrap;width:150px;color:#8c8f94;font-variant-numeric:tabular-nums}
-	.hlx-diag-card td:first-child{width:36px;text-align:center}
-	.hlx-diag-card td:nth-child(2){width:220px;font-weight:500}
-	.hlx-diag-card .button{margin-bottom:0}
-
-	/* ===== 新手向导 ===== */
-	.hlx-wizard{margin:14px 0 18px;padding:18px 20px;background:linear-gradient(135deg,#f0f6fc,#f7fbff);border:1px solid #c5d9f1;border-left:4px solid #2271b1;border-radius:10px}
-	.hlx-wizard-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;font-size:14px}
-	.hlx-wizard-badge{background:#2271b1;color:#fff;border-radius:999px;padding:3px 12px;font-size:12px;font-weight:600}
-	.hlx-wizard-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px}
-	.hlx-wizard-step{display:flex;gap:10px;background:#fff;border-radius:8px;padding:12px 14px}
-	.hlx-wizard-num{flex:none;width:24px;height:24px;background:#2271b1;color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
-	.hlx-wizard-t{font-size:13px;font-weight:600;margin-bottom:4px;color:#1d2327}
-	.hlx-wizard-d{font-size:12px;color:#646970;line-height:1.7}
-	.hlx-wizard-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-	@media (max-width:782px){
-		.hlx-wizard{padding:14px}
-		.hlx-wizard-links .button{font-size:12px}
-	}
-
-	/* ===== 文章管理 ===== */
-	.hlx-manage-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px;padding:10px 12px;background:#f6f7f7;border-radius:8px}
-	.hlx-manage-bar select{max-width:200px}
-	.hlx-danger{color:#d63638!important;border-color:#d63638!important}
-	.hlx-danger:hover{background:#d63638!important;color:#fff!important}
-	#hlx-mg-table td{font-size:13px}
-	#hlx-mg-table .hlx-mg-item{margin:0}
-	@media (max-width:782px){
-		.hlx-manage-bar{gap:8px}
-		.hlx-manage-bar select{flex:1 1 140px;max-width:100%}
-	}
-
-	/* ===== 采集统计 ===== */
-	.hlx-stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:14px}
-	.hlx-stat-box{background:#f6f7f7;border-radius:8px;padding:16px 14px;text-align:center}
-	.hlx-stat-num{font-size:26px;font-weight:700;color:#2271b1;line-height:1.2;font-variant-numeric:tabular-nums}
-	.hlx-stat-label{font-size:12px;color:#646970;margin-top:4px}
+	/* ===== 组件：统计图表 ===== */
 	.hlx-chart{display:flex;align-items:flex-end;gap:10px;height:180px;padding:10px 0 0}
 	.hlx-chart-col{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0;height:100%}
 	.hlx-chart-bar-wrap{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center}
-	.hlx-chart-bar{width:60%;max-width:46px;background:linear-gradient(180deg,#2271b1,#135e96);border-radius:5px 5px 0 0;min-height:3px}
+	.hlx-chart-bar{width:60%;max-width:46px;background:linear-gradient(180deg,var(--hlx-primary),var(--hlx-primary-dark));border-radius:5px 5px 0 0;min-height:3px}
 	.hlx-chart-num{font-size:12px;font-weight:600;color:#50575e;margin-top:5px;font-variant-numeric:tabular-nums}
-	.hlx-chart-label{font-size:11px;color:#8c8f94;white-space:nowrap}
-	.hlx-bar-track{background:#f0f0f1;border-radius:999px;height:14px;overflow:hidden}
-	.hlx-bar-fill{height:100%;background:linear-gradient(90deg,#2271b1,#135e96);border-radius:999px}
-	@media (max-width:782px){ .hlx-chart{gap:5px;height:140px} .hlx-chart-label{font-size:10px} }
+	.hlx-chart-label{font-size:11px;color:var(--hlx-faint);white-space:nowrap}
+	.hlx-bar-track{background:var(--hlx-bg);border-radius:var(--hlx-radius-pill);height:14px;overflow:hidden}
+	.hlx-bar-fill{height:100%;background:linear-gradient(90deg,var(--hlx-primary),var(--hlx-primary-dark));border-radius:var(--hlx-radius-pill)}
 
-	/* ===== 常驻任务面板（所有页签顶部） ===== */
-	.hlx-task-global{margin:14px 0 18px;padding:16px 18px;background:#fff;border:1px solid #dcdcde;border-left:4px solid #2271b1;border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
-	.hlx-task-global.is-done{border-left-color:#00a32a}
-	.hlx-task-global.is-error{border-left-color:#d63638}
-	.hlx-task-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
-	@media (max-width:782px){ .hlx-task-cols{grid-template-columns:1fr} }
-	.hlx-task-col{background:#f6f7f7;border-radius:8px;padding:10px 12px;min-width:0}
-	.hlx-task-col-h{font-size:12px;font-weight:600;margin-bottom:6px;color:#50575e}
-	.hlx-task-ok .hlx-task-col-h{color:#00a32a}
-	.hlx-task-skip .hlx-task-col-h{color:#996800}
-	.hlx-task-col ul{margin:0;padding:0;list-style:none;max-height:180px;overflow-y:auto}
-	.hlx-task-col li{font-size:12px;line-height:1.6;padding:3px 0;border-bottom:1px dashed #e5e5e5;word-break:break-word;color:#3c434a}
-	.hlx-task-col li:last-child{border-bottom:0}
-	.hlx-task-col li.hlx-empty{color:#a7aaad;font-style:italic}
-	.hlx-task-details{margin-top:10px}
-	.hlx-task-details summary{cursor:pointer;font-size:12px;color:#2271b1;font-weight:500;padding:2px 0}
+	/* ===== 组件：文章管理 ===== */
+	.hlx-manage-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px;padding:10px 12px;background:var(--hlx-bg);border-radius:var(--hlx-radius-sm)}
+	.hlx-manage-bar select{max-width:200px}
+	.hlx-danger{color:var(--hlx-danger)!important;border-color:var(--hlx-danger)!important}
+	#hlx-mg-table td{font-size:13px}
+	#hlx-mg-table .hlx-mg-item{margin:0}
 
-	/* ===== 后台任务进度 ===== */
-	.hlx-task-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0 10px}
-	.hlx-task-title{font-size:13px;font-weight:600}
-	.hlx-task-badge{background:#2271b1;color:#fff;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:600}
-	.hlx-task-badge.done{background:#00a32a}
-	.hlx-task-badge.error{background:#d63638}
-	.hlx-task-hint{color:#8c8f94;font-size:12px}
-	.hlx-task-bar{height:8px;background:#f0f0f1;border-radius:999px;overflow:hidden}
-	.hlx-task-fill{height:100%;width:0;background:linear-gradient(90deg,#2271b1,#135e96);border-radius:999px;transition:width .4s ease}
-	.hlx-task-fill.done{background:linear-gradient(90deg,#00a32a,#008a20)}
-	.hlx-task-fill.error{background:#d63638}
-	.hlx-task-info{margin-top:8px;font-size:12px;color:#646970}
-	.hlx-task-log{margin-top:8px;max-height:150px;overflow-y:auto;background:#f6f7f7;border-radius:6px;padding:8px 12px;font-size:11px;line-height:1.7;color:#50575e;font-family:ui-monospace,Consolas,monospace}
-	.hlx-task-log:empty{display:none}
+	/* ===== 组件：新手向导 ===== */
+	.hlx-wizard{margin:14px 0 18px;padding:18px 20px;background:linear-gradient(135deg,var(--hlx-primary-light),#f7fbff);border:1px solid #c5d9f1;border-left:4px solid var(--hlx-primary);border-radius:var(--hlx-radius)}
+	.hlx-wizard-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;font-size:14px}
+	.hlx-wizard-badge{background:var(--hlx-primary);color:#fff;border-radius:var(--hlx-radius-pill);padding:3px 12px;font-size:12px;font-weight:600}
+	.hlx-wizard-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px}
+	.hlx-wizard-step{display:flex;gap:10px;background:var(--hlx-card);border-radius:var(--hlx-radius-sm);padding:12px 14px;box-shadow:var(--hlx-shadow-xs)}
+	.hlx-wizard-num{flex:none;width:24px;height:24px;background:var(--hlx-primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+	.hlx-wizard-t{font-size:13px;font-weight:600;margin-bottom:4px}
+	.hlx-wizard-d{font-size:12px;color:var(--hlx-muted);line-height:1.7}
+	.hlx-wizard-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 
-	/* ===== Toast ===== */
-	.hlx-toast{position:fixed;right:20px;bottom:20px;background:#1d2327;color:#fff;padding:11px 18px;border-radius:8px;font-size:13px;line-height:1.5;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:100000;display:none;max-width:min(420px,calc(100vw - 40px));word-break:break-word}
-	.hlx-toast.ok{border-left:3px solid #00a32a}
-	.hlx-toast.err{border-left:3px solid #d63638}
+	/* ===== 组件：预览 / 操作行 ===== */
+	.hlx-autosave-bar{display:flex;align-items:center;gap:8px;margin-top:16px;min-height:30px;padding:8px 12px;background:var(--hlx-bg);border-radius:var(--hlx-radius-sm)}
+	.hlx-autosave-status{font-size:12px;color:var(--hlx-muted);display:inline-flex;align-items:center;gap:6px}
+	.hlx-autosave-status.saving{color:var(--hlx-warning)}
+	.hlx-autosave-status.saved{color:var(--hlx-success)}
+	.hlx-autosave-status.error{color:var(--hlx-danger)}
+	.hlx-actions{margin-top:20px}
+	.hlx-actions-grid{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
+	.hlx-action-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-size:13px}
+	.hlx-action-form select{flex:1 1 140px;min-width:120px;max-width:320px}
+	.hlx-action-form input[type=number]{flex:0 0 72px}
+	.hlx-action-form .button{margin:0;flex:0 0 auto}
+	.hlx-run-status{font-size:12px;color:var(--hlx-muted)}
+	.hlx-preview-h{margin:20px 0 8px;font-size:13px;font-weight:600;color:#50575e}
+	.hlx-preview-render{background:var(--hlx-card);border:1px solid var(--hlx-border);border-radius:var(--hlx-radius);padding:28px 32px;line-height:1.8;max-width:100%;overflow-x:auto;word-wrap:break-word}
+	.hlx-preview-render img{max-width:100%;height:auto;border-radius:6px}
+	.hlx-preview-render pre{background:#1e1e1e;color:#d4d4d4;padding:14px 16px;border-radius:var(--hlx-radius-sm);overflow-x:auto;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.6;max-width:100%}
+	.hlx-preview-note{color:var(--hlx-muted);font-size:12px;margin:10px 0 0;line-height:1.6}
+	.hlx-markup-details{margin-top:16px}
+	.hlx-markup-details summary{cursor:pointer;color:var(--hlx-primary);font-size:12px;font-weight:500;padding:4px 0}
+	.hlx-code-view{width:100%;max-width:100%;box-sizing:border-box;font-family:ui-monospace,Consolas,Monaco,monospace;font-size:11px;line-height:1.55;background:#1e1e1e;color:#b5e853;border:none;border-radius:var(--hlx-radius);padding:14px 16px;white-space:pre;overflow-x:auto}
 
 	/* ===== 窄屏：表格转卡片，避免中文被挤成一字一行 ===== */
 	@media (max-width:782px){
@@ -6422,7 +6486,7 @@ function hlx_admin_page(): void {
 
 				hlxStartTask('auto', { count: n }).then(function(r){
 					btn.disabled = false;
-					btn.textContent = '🚀 立即采集';
+					btn.textContent = '立即采集';
 					if(r.j && r.j.success){
 						stat.innerHTML = '<span style="color:#00a32a">✓ ' + (r.j.data.message || '任务已启动') + '</span>';
 						hlxBeginPolling();
@@ -6433,7 +6497,7 @@ function hlx_admin_page(): void {
 					}
 				}).catch(function(err){
 					btn.disabled = false;
-					btn.textContent = '🚀 立即采集';
+					btn.textContent = '立即采集';
 					stat.innerHTML = '<span style="color:#d63638">✗ ' + err.message + '</span>';
 				});
 			});
@@ -6596,7 +6660,7 @@ function hlx_admin_page(): void {
 
 				ajaxPost(fd).then(function(r){
 					chkBtn.disabled = false;
-					chkBtn.textContent = '🔍 检查更新';
+					chkBtn.textContent = '检查更新';
 					var d = (r.j && r.j.data && r.j.data.update) ? r.j.data.update : null;
 					if(!d){
 						msg.innerHTML = '<span style="color:#d63638">✗ 检查失败</span>';
@@ -6619,7 +6683,7 @@ function hlx_admin_page(): void {
 					}
 				}).catch(function(e){
 					chkBtn.disabled = false;
-					chkBtn.textContent = '🔍 检查更新';
+					chkBtn.textContent = '检查更新';
 					msg.innerHTML = '<span style="color:#d63638">✗ ' + hlxEsc(e.message) + '</span>';
 				});
 			});
@@ -6643,7 +6707,7 @@ function hlx_admin_page(): void {
 
 				ajaxPost(fd).then(function(r){
 					updBtn.disabled = false;
-					updBtn.textContent = '⬆️ 一键更新';
+					updBtn.textContent = '一键更新';
 					var d = (r.j && r.j.data) ? r.j.data : {};
 					if(r.j && r.j.success){
 						msg.innerHTML = '<span style="color:#00a32a">✓ ' + hlxEsc(d.message || '更新完成') + '</span>';
@@ -6655,7 +6719,7 @@ function hlx_admin_page(): void {
 					}
 				}).catch(function(e){
 					updBtn.disabled = false;
-					updBtn.textContent = '⬆️ 一键更新';
+					updBtn.textContent = '一键更新';
 					msg.innerHTML = '<span style="color:#d63638">✗ ' + hlxEsc(e.message) + '</span>';
 				});
 			});
@@ -6747,7 +6811,7 @@ function hlx_admin_page(): void {
 
 				ajaxPost(fd).then(function(r){
 					btn.disabled = false;
-					btn.textContent = '👁 生成预览';
+					btn.textContent = '生成预览';
 					var d = r.j && r.j.data ? r.j.data : {};
 					if(r.ok && r.j && r.j.success){
 						document.getElementById('hlx-preview-out').style.display = 'block';
@@ -6761,7 +6825,7 @@ function hlx_admin_page(): void {
 					}
 				}).catch(function(err){
 					btn.disabled = false;
-					btn.textContent = '👁 生成预览';
+					btn.textContent = '生成预览';
 					toast('✗ 预览失败：' + err.message, 'err');
 				});
 			});
