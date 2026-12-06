@@ -1,7 +1,7 @@
 {
-  "version": "1.26.1",
+  "version": "1.26.2",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "64c13d64a27be8c90d4a38ac56b7b73e0ce3fcd20133bdc1ebc043cf0a1219a6",
+  "sha256": "e1f3c061b963806848a4803ab322c4fb62cdb40f6a387bf3d19f0ef7ef0c715b",
   "date": "2026-12-06",
-  "note": "修复在线更新块泄漏到所有页签的问题（about 面板容器未正确闭合导致嵌套错位），现在只出现在「关于」页签"
+  "note": "强制修复版：v1.26.0 首次上传时曾短暂包含更新块泄漏的构建（随后已替换但版本号相同），此版本号变更确保所有人拿到修复后的包。内容与修复版一致"
 }
