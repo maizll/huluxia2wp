@@ -1,7 +1,7 @@
 {
-  "version": "1.25.1",
+  "version": "1.26.0",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "555194c87aa70c0f6f8fa142cc59338dd28beb6dfa052e3d74b0e11c05310b6c",
+  "sha256": "6c0ce3356b180fed701f02f5c7994c02fe9a13d7aedf307bf324e53e9062370a",
   "date": "2026-12-06",
-  "note": "自动备份加保留策略：只保留最近 5 份，旧的在每次更新时自动清理，不再无限占用 uploads 空间（单份约 250KB，最多占 1.3MB）"
+  "note": "更新页重构：全部内联样式（任何主题插件环境下不丢样式），状态框彩色分级（黄=有新版/绿=最新/红=失败），状态区只显示摘要、完整日志清理后单独展示，SHA 不再出现在界面"
 }
