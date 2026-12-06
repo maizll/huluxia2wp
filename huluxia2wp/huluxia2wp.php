@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.26.0
+ * Version:           1.26.1
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.26.0' );
+define( 'HLX_VERSION', '1.26.1' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -6182,6 +6182,8 @@ function hlx_admin_page(): void {
 
 		<?php if ( true ) : ?>
 		<div class="hlx-tab-panel" data-tab="about" <?php echo 'about' === $active_tab ? '' : 'style="display:none"'; ?>>
+</div><!-- /panel content -->
+<div class="hlx-tab-panel" data-tab="about" <?php echo 'about' === $active_tab ? '' : 'style="display:none"'; ?>>
 			<div style="background:#fff;border:1px solid #dce0e6;border-radius:8px;padding:22px 24px;margin-bottom:16px">
 				<div style="display:flex;gap:28px;align-items:center;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid #e9ecef">
 					<div>
@@ -6254,6 +6256,7 @@ function hlx_admin_page(): void {
 		<?php endif; ?>
 
 				<?php if ( true ) : ?>
+</div><!-- /panel about -->
 				<div class="hlx-tab-panel" data-tab="manage" <?php echo 'manage' === $active_tab ? '' : 'style="display:none"'; ?>>
 			<?php
 			// 已采集文章列表
