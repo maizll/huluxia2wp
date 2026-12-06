@@ -1,7 +1,7 @@
 {
-  "version": "1.23.0",
+  "version": "1.24.0",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "2eec196a069dffa0eacb17c16262228203a455238999f09c3604eaf1a5eae30c",
+  "sha256": "4d8ee52e9e8896ed4a3ab87b0c00992a24684dc0a4fc60ff8b251d9876aeb205",
   "date": "2026-12-06",
-  "note": "页签切换改为同页无刷新：8 个面板一次性渲染，JS 切换显示，URL 同步（history.replaceState），前进后退可用，切换过程零页面刷新"
+  "note": "智能采集：图片资源帖自动识别放行（图片密度判定，资讯长文自动排除）；新增垃圾帖过滤与只采集热门帖（列表阶段预过滤，省详情请求），阈值均可调"
 }
