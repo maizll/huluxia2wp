@@ -1,0 +1,84 @@
+name: 发布 Release
+
+# 手动触发：填版本号和说明，自动打包并创建 GitHub Release（含 SHA-256）
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（如 1.20.0，不带 v）'
+        required: true
+      note:
+        description: '更新说明'
+        required: false
+        default: ''
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 同步版本号
+        run: |
+          V="${{ inputs.version }}"
+          sed -i "s/ \* Version:           [0-9.]*/ * Version:           ${V}/" huluxia2wp/huluxia2wp.php
+          sed -i "s/define( 'HLX_VERSION', '[0-9.]*' );/define( 'HLX_VERSION', '${V}' );/" huluxia2wp/huluxia2wp.php
+          sed -i "s/Stable tag: [0-9.]*/Stable tag: ${V}/" huluxia2wp/readme.txt
+
+      - name: PHP 语法检查
+        uses: php-actions/php@v3
+        with:
+          version: 8.2
+          run: php -l huluxia2wp/huluxia2wp.php
+
+      - name: 打包
+        run: |
+          cd ..
+          zip -r /tmp/huluxia2wp.zip huluxia2wp -x "*.git*"
+          mv /tmp/huluxia2wp.zip $GITHUB_WORKSPACE/huluxia2wp.zip
+
+      - name: 生成 SHA-256
+        run: |
+          sha256sum huluxia2wp.zip > huluxia2wp.zip.sha256
+          cat huluxia2wp.zip.sha256
+
+      - name: 更新清单（hlx-update.json）
+        run: |
+          SHA=$(cut -d' ' -f1 huluxia2wp.zip.sha256)
+          cat > hlx-update.json <<JSON
+          {
+            "version": "${{ inputs.version }}",
+            "url": "https://github.com/${{ github.repository }}/releases/latest/download/huluxia2wp.zip",
+            "sha256": "$SHA",
+            "date": "$(date +%F)",
+            "note": "${{ inputs.note }}"
+          }
+          JSON
+          cat hlx-update.json
+
+      - name: 提交版本号变更
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "release v${{ inputs.version }}" || echo "no changes"
+          git push
+
+      - name: 创建 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ inputs.version }}
+          name: 葫芦侠采集发布 v${{ inputs.version }}
+          body: |
+            ${{ inputs.note }}
+
+            **SHA-256**
+            ```
+            $(cat huluxia2wp.zip.sha256)
+            ```
+          files: |
+            huluxia2wp.zip
+            huluxia2wp.zip.sha256
+            hlx-update.json
