@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.21.0
+ * Version:           1.21.1
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.21.0' );
+define( 'HLX_VERSION', '1.21.1' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -3720,15 +3720,17 @@ function hlx_check_update(): array {
 		)
 	);
 
-	if ( is_wp_error( $response ) ) {
-		$result['error'] = '无法连接更新源：' . $response->get_error_message();
-		return $result;
-	}
-
-	$code = (int) wp_remote_retrieve_response_code( $response );
-	if ( $code && 200 !== $code ) {
-		$result['error'] = '更新源返回 HTTP ' . $code;
-		return $result;
+	if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+		// GitHub API 不可达（国内服务器常见）→ 回退 jsdelivr CDN 上的清单
+		$fb = wp_remote_get(
+			'https://cdn.jsdelivr.net/gh/maizll/huluxia2wp@main/hlx-update.json',
+			array( 'timeout' => 15, 'sslverify' => true )
+		);
+		if ( is_wp_error( $fb ) || 200 !== (int) wp_remote_retrieve_response_code( $fb ) ) {
+			$result['error'] = '无法连接更新源（GitHub 与 jsdelivr 均超时）';
+			return $result;
+		}
+		$response = $fb;
 	}
 
 	$data = json_decode( wp_remote_retrieve_body( $response ), true );
@@ -3750,6 +3752,7 @@ function hlx_check_update(): array {
 	$result['note']       = isset( $data['note'] ) ? (string) $data['note'] : '';
 	$result['date']       = isset( $data['date'] ) ? (string) $data['date'] : '';
 	$result['has_update'] = hlx_version_compare( $version, HLX_VERSION ) > 0;
+	$GLOBALS['hlx_target_version'] = $version;
 
 	return $result;
 }
@@ -3863,6 +3866,8 @@ function hlx_check_update_github( string $owner, string $repo ): array {
 	}
 
 	$result['has_update'] = hlx_version_compare( $version, HLX_VERSION ) > 0;
+	$GLOBALS['hlx_target_version'] = $version;
+
 	return $result;
 }
 
@@ -3922,10 +3927,26 @@ function hlx_do_update( string $url, string $sha256 ): array {
 	require_once ABSPATH . 'wp-admin/includes/plugin.php';
 	require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 
-	// 1) 下载
+	// 1) 下载；GitHub 直链失败（国内常见）→ 自动尝试 jsdelivr CDN 兜底
 	$tmp = download_url( $url, 180 );
 	if ( is_wp_error( $tmp ) ) {
-		return array( 'ok' => false, 'message' => '下载失败：' . $tmp->get_error_message() );
+		$candidates = array(
+			'https://cdn.jsdelivr.net/gh/maizll/huluxia2wp@main/huluxia2wp.zip',
+		);
+		// 清单里带了目标版本 → 优先试对应 tag 的 jsdelivr 地址
+		if ( isset( $GLOBALS['hlx_target_version'] ) ) {
+			array_unshift( $candidates, 'https://cdn.jsdelivr.net/gh/maizll/huluxia2wp@v' . $GLOBALS['hlx_target_version'] . '/huluxia2wp.zip' );
+		}
+		foreach ( $candidates as $cdn ) {
+			$tmp = download_url( $cdn, 180 );
+			if ( ! is_wp_error( $tmp ) ) {
+				hlx_log( 'GitHub 直链不可达，已通过 jsdelivr CDN 下载：' . $cdn );
+				break;
+			}
+		}
+		if ( is_wp_error( $tmp ) ) {
+			return array( 'ok' => false, 'message' => '下载失败：' . $tmp->get_error_message() . '（GitHub 与 jsdelivr 均失败）' );
+		}
 	}
 
 	// 2) 校验 SHA-256（防篡改 / 防下载损坏）
