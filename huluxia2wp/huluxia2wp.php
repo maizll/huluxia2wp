@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.19.1
+ * Version:           1.19.2
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.19.1' );
+define( 'HLX_VERSION', '1.19.2' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -3610,7 +3610,8 @@ function hlx_update_published_post( int $article_id ): array {
 function hlx_update_manifest_url(): string {
 	$url = trim( (string) hlx_opt( 'update_manifest_url', '' ) );
 	if ( '' === $url ) {
-		$url = 'http://10.2.0.3:8000/hlx-update.json';
+		// 默认走 GitHub Releases（公网可达）；自建服务器请在下方填写公网地址
+		$url = 'https://api.github.com/repos/maizll/huluxia2wp/releases/latest';
 	}
 	return $url;
 }
@@ -5735,10 +5736,11 @@ function hlx_admin_page(): void {
 						<tr>
 							<td>更新源地址</td>
 							<td>
-								<input type="text" id="hlx-update-url" class="regular-text" value="<?php echo esc_attr( hlx_update_manifest_url() ); ?>" placeholder="https://.../hlx-update.json">
-								<p class="description"><strong>方式一 · GitHub Releases（推荐）</strong><br>
-									填：<code>https://api.github.com/repos/你的用户名/你的仓库/releases/latest</code><br>
-									仓库需发一个 Release，附件放 <code>huluxia2wp.zip</code> 和 <code>huluxia2wp.zip.sha256</code>，tag 用 <code>v1.20.0</code>。</p>
+								<input type="text" id="hlx-update-url" class="regular-text" value="<?php echo esc_attr( hlx_update_manifest_url() ); ?>" placeholder="https://api.github.com/repos/maizll/huluxia2wp/releases/latest">
+								<p class="description"><strong>当前默认：GitHub Releases</strong>（公网可达，无需配置）。想用自己服务器做主源的话，把它换成你的公网地址（如 <code>https://你的域名/hlx-update.json</code>），GitHub 源仍可作为备用——两种格式都支持。</p>
+								<p class="description"><strong>方式一 · GitHub Releases</strong><br>
+									格式：<code>https://api.github.com/repos/用户名/仓库/releases/latest</code><br>
+									仓库 Release 附件需含 <code>huluxia2wp.zip</code> 和 <code>huluxia2wp.zip.sha256</code>，tag 用 <code>v1.20.0</code>。</p>
 								<p class="description"><strong>方式二 · 通用 JSON</strong><br>
 									填一个 JSON 地址，内容：<code>{"version":"1.20.0","url":"...zip","sha256":"...","date":"2026-12-06","note":"说明"}</code></p>
 								<p class="description"><strong>方式三 · GitHub 仓库内的 JSON</strong><br>
