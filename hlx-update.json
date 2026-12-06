@@ -1,7 +1,7 @@
 {
-  "version": "1.22.2",
+  "version": "1.22.3",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "b8c905c439c736972fa8f13cccbd7b92157b7962d22145f14f17891de350605f",
+  "sha256": "9bb93e6303e9d3ce24711a9aaf07ae45081d5e5f58bff8fa5d3302c7fa0cd861",
   "date": "2026-12-06",
-  "note": "修复批量删除确认弹窗流程（处理器重构为先确认后执行）；确认对话框自带设计令牌（在布局容器外也正常渲染）"
+  "note": "更新页排版修复：状态区只显示日期与首行摘要，完整更新日志清理 Markdown 符号后单独展示，SHA 校验值不再出现在界面上"
 }
