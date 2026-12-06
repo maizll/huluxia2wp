@@ -1,7 +1,7 @@
 {
-  "version": "1.22.1",
+  "version": "1.22.2",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "6d3b1d7dbc0504cd6b5a2307d0961657c0f372c3b610ff6c9011b54962bf325f",
+  "sha256": "b8c905c439c736972fa8f13cccbd7b92157b7962d22145f14f17891de350605f",
   "date": "2026-12-06",
-  "note": "全插件弹框统一为设计过的页内对话框（替代原生 confirm）：更新/批量删除/清理图片三处，支持危险操作红色样式、点遮罩关闭；解压改用 PHP 原生 ZipArchive（部分主机 WP 文件系统需 FTP 凭据导致的解压失败已解决）"
+  "note": "修复批量删除确认弹窗流程（处理器重构为先确认后执行）；确认对话框自带设计令牌（在布局容器外也正常渲染）"
 }
