@@ -1,7 +1,7 @@
 {
-  "version": "1.22.0",
+  "version": "1.22.1",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "49bec850bb2da576e551d79e227478d0094b098c4440109e9c6d532b9a4494a9",
+  "sha256": "6d3b1d7dbc0504cd6b5a2307d0961657c0f372c3b610ff6c9011b54962bf325f",
   "date": "2026-12-06",
-  "note": "全页签 UI 精修：胶囊开关替换原生复选框、选择卡片式单选、定时任务状态徽章、更新页状态导向重构；修复单选芯片文字分离"
+  "note": "全插件弹框统一为设计过的页内对话框（替代原生 confirm）：更新/批量删除/清理图片三处，支持危险操作红色样式、点遮罩关闭；解压改用 PHP 原生 ZipArchive（部分主机 WP 文件系统需 FTP 凭据导致的解压失败已解决）"
 }
