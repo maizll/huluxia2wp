@@ -1,7 +1,7 @@
 {
-  "version": "1.26.0",
+  "version": "1.26.1",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "abbd3d195be41a99a8ea480c0584ca753d6c75a0e2d700c3d9f92bce3a78b448",
+  "sha256": "64c13d64a27be8c90d4a38ac56b7b73e0ce3fcd20133bdc1ebc043cf0a1219a6",
   "date": "2026-12-06",
-  "note": "更新页重构：全部内联样式（任何主题插件环境下不丢样式），状态框彩色分级，状态区只显示摘要、完整日志清理后单独展示，SHA 不再出现在界面，更新源折叠进高级设置且不显示地址"
+  "note": "修复在线更新块泄漏到所有页签的问题（about 面板容器未正确闭合导致嵌套错位），现在只出现在「关于」页签"
 }
