@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.22.1
+ * Version:           1.22.2
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.22.1' );
+define( 'HLX_VERSION', '1.22.2' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -6721,17 +6721,7 @@ function hlx_admin_page(): void {
 
 		function hlxMgBatch(op, extra){
 			var ids = hlxMgSelected();
-			if(op === 'delete'){
-				hlxConfirm('确定删除选中的 ' + ids.length + ' 篇采集文章？图片会一并删除。', {title:'批量删除', danger:true, okText:'删除'}).then(function(yes){ if(yes) hlxMgDoBatch(op); });
-				return;
-			}
 			if(!ids.length){ toast('请先勾选文章', 'err'); return; }
-			if(!ids.length){ toast('请先勾选文章', 'err'); return; }
-			if(op === 'delete'){
-				if(!ids.length){ toast('请先勾选文章', 'err'); return; }
-				hlxConfirm('确定删除选中的 ' + ids.length + ' 篇采集文章？图片会一并删除。', {title:'批量删除', danger:true, okText:'删除'}).then(function(yes){ if(yes) hlxMgDoBatch(op); });
-				return;
-			}
 			var fd = new FormData();
 			fd.set('action', 'hlx_batch_posts');
 			fd.set('op', op);
@@ -6784,18 +6774,23 @@ function hlx_admin_page(): void {
 		var mgDel = document.getElementById('hlx-mg-del');
 		if(mgDel){
 			mgDel.addEventListener('click', function(){
-				mgDel.disabled = true;
-				mgDel.textContent = '删除中…';
-				hlxMgBatch('delete').then(function(r){
-					mgDel.disabled = false;
-					mgDel.textContent = '🗑 删除';
-					var d = (r.j && r.j.data) ? r.j.data : {};
-					if(r.j && r.j.success){ toast('✓ ' + (d.message || '完成'), 'ok'); setTimeout(function(){ location.reload(); }, 1200); }
-					else { toast('✗ ' + (d.message || '失败'), 'err'); }
-				}).catch(function(e){
-					mgDel.disabled = false;
-					mgDel.textContent = '🗑 删除';
-					toast('✗ ' + e.message, 'err');
+				var ids = hlxMgSelected();
+				if(!ids.length){ toast('请先勾选文章', 'err'); return; }
+				hlxConfirm('确定删除选中的 ' + ids.length + ' 篇采集文章？图片会一并删除。', {title:'批量删除', danger:true, okText:'删除'}).then(function(yes){
+					if(!yes) return;
+					mgDel.disabled = true;
+					mgDel.textContent = '删除中…';
+					hlxMgDoBatch('delete').then(function(r){
+						mgDel.disabled = false;
+						mgDel.textContent = '删除';
+						var d = (r.j && r.j.data) ? r.j.data : {};
+						if(r.j && r.j.success){ toast('✓ ' + (d.message || '完成'), 'ok'); setTimeout(function(){ location.reload(); }, 1200); }
+						else { toast('✗ ' + (d.message || '失败'), 'err'); }
+					}).catch(function(e){
+						mgDel.disabled = false;
+						mgDel.textContent = '删除';
+						toast('✗ ' + e.message, 'err');
+					});
 				});
 			});
 		}
