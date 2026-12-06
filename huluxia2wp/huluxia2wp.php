@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.25.0
+ * Version:           1.25.1
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.25.0' );
+define( 'HLX_VERSION', '1.25.1' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -4101,7 +4101,49 @@ function hlx_backup_plugin(): string {
 	}
 
 	// 至少备份到主文件即算成功（新装站点可能只有主文件）
-	return $copied >= 1 ? $dir : '';
+	if ( $copied < 1 ) {
+		return '';
+	}
+
+	// 清理旧备份：只保留最近 5 份，防止无限膨胀
+	hlx_backup_cleanup( 5 );
+
+	return $dir;
+}
+
+/**
+ * 清理旧备份：按目录名（含时间戳）排序，保留最新 $keep 份。
+ *
+ * @param int $keep 保留份数。
+ * @return int 删除的份数
+ */
+function hlx_backup_cleanup( int $keep = 5 ): int {
+	$uploads = wp_upload_dir();
+	if ( ! empty( $uploads['error'] ) ) {
+		return 0;
+	}
+	$base = trailingslashit( $uploads['basedir'] ) . 'hlx-backups';
+	if ( ! is_dir( $base ) ) {
+		return 0;
+	}
+
+	$dirs = glob( trailingslashit( $base ) . '*-20*', GLOB_ONLYDIR );
+	if ( ! $dirs || count( $dirs ) <= $keep ) {
+		return 0;
+	}
+
+	sort( $dirs ); // 目录名 = 版本号-时间戳，字典序即创建顺序
+	$removed = 0;
+	$stale   = array_slice( $dirs, 0, count( $dirs ) - $keep );
+	foreach ( $stale as $old ) {
+		hlx_remove_dir( $old );
+		$removed++;
+	}
+
+	if ( $removed ) {
+		hlx_log( sprintf( '🧹 已清理 %d 份旧备份（保留最近 %d 份）', $removed, $keep ) );
+	}
+	return $removed;
 }
 
 /**
