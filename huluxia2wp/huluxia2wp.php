@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.26.1
+ * Version:           1.26.2
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.26.1' );
+define( 'HLX_VERSION', '1.26.2' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -6182,13 +6182,11 @@ function hlx_admin_page(): void {
 
 		<?php if ( true ) : ?>
 		<div class="hlx-tab-panel" data-tab="about" <?php echo 'about' === $active_tab ? '' : 'style="display:none"'; ?>>
-</div><!-- /panel content -->
-<div class="hlx-tab-panel" data-tab="about" <?php echo 'about' === $active_tab ? '' : 'style="display:none"'; ?>>
 			<div style="background:#fff;border:1px solid #dce0e6;border-radius:8px;padding:22px 24px;margin-bottom:16px">
 				<div style="display:flex;gap:28px;align-items:center;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid #e9ecef">
 					<div>
 						<div style="font-size:12px;color:#646970;margin-bottom:2px">当前版本</div>
-						<div style="font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.1">v<?php echo esc_html( HLX_VERSION ); ?></div>
+						<div id="hlx-cur-ver" style="font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.1">v<?php echo esc_html( HLX_VERSION ); ?></div>
 					</div>
 					<div id="hlx-upd-status" style="flex:1;min-width:220px;border-radius:6px;padding:10px 14px;background:#f1f3f5;border-left:3px solid #a7aaad">
 						<div id="hlx-upd-status-title" style="font-size:13px;font-weight:600;color:#1d2327">未检查</div>
@@ -6237,26 +6235,10 @@ function hlx_admin_page(): void {
 					</table>
 				</details>
 			</div>
-				</div>
-			</div>
-
-			<div class="hlx-card hlx-card-wide">
-				<h2 class="hlx-card-title"><?php echo hlx_icon( 'settings', 16 ); ?> 更新源设置 <span class="hlx-hint">默认 GitHub，国内服务器自动回退 jsdelivr CDN</span></h2>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th>更新源地址</th>
-						<td>
-							<input type="text" id="hlx-update-url" class="regular-text" value="<?php echo esc_attr( hlx_update_manifest_url() ); ?>" placeholder="https://api.github.com/repos/maizll/huluxia2wp/releases/latest">
-							<p class="description">支持两种格式：GitHub Releases 地址（<code>api.github.com/repos/用户/仓库/releases/latest</code>）或自建 JSON（<code>{"version":"...","url":"...","sha256":"..."}</code>）。自建服务器请填公网地址。</p>
-						</td>
-					</tr>
-				</table>
-			</div>
 		</div>
 		<?php endif; ?>
 
 				<?php if ( true ) : ?>
-</div><!-- /panel about -->
 				<div class="hlx-tab-panel" data-tab="manage" <?php echo 'manage' === $active_tab ? '' : 'style="display:none"'; ?>>
 			<?php
 			// 已采集文章列表
@@ -6344,6 +6326,11 @@ function hlx_admin_page(): void {
 								<?php endforeach; ?>
 							</tbody>
 						</table>
+						<div class="hlx-log-pager" id="hlx-log-pager" style="display:none">
+							<button type="button" class="button button-small" id="hlx-log-prev">← 上一页</button>
+							<span id="hlx-log-page-info" style="margin:0 10px;font-size:12px;color:#646970"></span>
+							<button type="button" class="button button-small" id="hlx-log-next">下一页 →</button>
+						</div>
 					</div>
 				</div>
 				<?php endif; ?>
@@ -6732,6 +6719,9 @@ function hlx_admin_page(): void {
 	#hlx-mg-table tr.hlx-changed{background:var(--hlx-warning-light)}
 	#hlx-mg-table tr.hlx-changed td:first-child{border-left:3px solid var(--hlx-warning)}
 	#hlx-mg-table .hlx-mg-item{margin:0}
+
+	/* ===== 日志分页 ===== */
+	.hlx-log-pager{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 12px;border-top:1px solid var(--hlx-border-light)}
 
 	/* ===== 下拉加载失败态 ===== */
 	.hlx-select-failed{border-color:var(--hlx-warning)!important;background:var(--hlx-warning-light)}
@@ -7238,8 +7228,15 @@ function hlx_admin_page(): void {
 						mgDel.disabled = false;
 						mgDel.textContent = '删除';
 						var d = (r.j && r.j.data) ? r.j.data : {};
-						if(r.j && r.j.success){ toast('✓ ' + (d.message || '完成'), 'ok'); setTimeout(function(){ location.reload(); }, 1200); }
-						else { toast('✗ ' + (d.message || '失败'), 'err'); }
+						if(r.j && r.j.success){
+						// 原地移除已删除的行，不刷新页面
+						ids.forEach(function(id){
+							var tr = document.querySelector('#hlx-mg-table tr[data-id="' + id + '"]');
+							if(tr) tr.remove();
+						});
+						hlxMgRefreshCount();
+						toast('✓ ' + (d.message || '完成'), 'ok');
+					} else { toast('✗ ' + (d.message || '失败'), 'err'); }
 					}).catch(function(e){
 						mgDel.disabled = false;
 						mgDel.textContent = '删除';
@@ -7321,6 +7318,25 @@ function hlx_admin_page(): void {
 			var m = /[?&]tab=([a-z]+)/.exec(location.search);
 			if(m) hlxSwitchTab(m[1], false);
 		});
+
+		/* ── 运行日志分页（每页 20 条，客户端切片） ── */
+		(function(){
+			var rows = document.querySelectorAll('.hlx-log-table tbody tr');
+			if(rows.length <= 20) return;
+			var PAGE = 20, cur = 0, total = Math.ceil(rows.length / PAGE);
+			function show(){
+				rows.forEach(function(r, i){ r.style.display = (i >= cur*PAGE && i < (cur+1)*PAGE) ? '' : 'none'; });
+				var info = document.getElementById('hlx-log-page-info');
+				if(info) info.textContent = '第 ' + (cur+1) + ' / ' + total + ' 页';
+			}
+			var pager = document.getElementById('hlx-log-pager');
+			if(pager) pager.style.display = 'flex';
+			var prev = document.getElementById('hlx-log-prev');
+			var next = document.getElementById('hlx-log-next');
+			if(prev) prev.addEventListener('click', function(){ if(cur>0){ cur--; show(); } });
+			if(next) next.addEventListener('click', function(){ if(cur<total-1){ cur++; show(); } });
+			show();
+		})();
 
 		/* ── 板块列表重试 ── */
 		document.addEventListener('click', function(e){
@@ -7462,9 +7478,11 @@ function hlx_admin_page(): void {
 						updBtn.textContent = '立即更新';
 						var d = (r.j && r.j.data) ? r.j.data : {};
 						if(r.j && r.j.success){
-							hlxUpdStatus('更新完成', d.message || '即将刷新后台', 'latest');
+							// 原地更新版本显示，不刷新页面
+							var cv = document.getElementById('hlx-cur-ver');
+							if(cv && hlxUpdateInfo) cv.textContent = 'v' + hlxUpdateInfo.latest;
+							hlxUpdStatus('更新完成 · 已是最新 v' + (hlxUpdateInfo ? hlxUpdateInfo.latest : ''), d.message || '', 'latest');
 							toast('✓ 更新完成', 'ok');
-							setTimeout(function(){ location.reload(); }, 1500);
 						} else {
 							hlxUpdStatus('更新失败', d.message || '未知错误（原版本未受影响）', 'error');
 							toast('✗ ' + (d.message || '更新失败'), 'err');
