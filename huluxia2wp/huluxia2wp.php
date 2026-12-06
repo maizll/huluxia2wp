@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.22.0
+ * Version:           1.22.1
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.22.0' );
+define( 'HLX_VERSION', '1.22.1' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -3992,12 +3992,44 @@ function hlx_do_update( string $url, string $sha256 ): array {
 		return array( 'ok' => false, 'message' => '创建临时目录失败' );
 	}
 
-	require_once ABSPATH . 'wp-admin/includes/file.php';
-	$unzip = unzip_file( $tmp, $extract_dir );
+	$extracted = false;
+	$err       = '';
+
+	// 首选 PHP 原生 ZipArchive：不依赖 WP 文件系统 API（部分主机该 API 需要 FTP 凭据）
+	if ( class_exists( 'ZipArchive' ) ) {
+		$zip = new ZipArchive();
+		$open = $zip->open( $tmp );
+		if ( true === $open ) {
+			$extracted = $zip->extractTo( $extract_dir );
+			$zip->close();
+			if ( ! $extracted ) {
+				$err = 'ZipArchive 解压失败（检查临时目录写权限）';
+			}
+		} else {
+			$err = '无法打开更新包（ZipArchive 错误码 ' . $open . '）';
+		}
+	}
+
+	// 兜底：WP Upgrader 解压
+	if ( ! $extracted ) {
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/misc.php';
+		WP_Filesystem();
+		global $wp_filesystem;
+		if ( $wp_filesystem ) {
+			$unzip = unzip_file( $tmp, $extract_dir );
+			if ( ! is_wp_error( $unzip ) ) {
+				$extracted = true;
+			} else {
+				$err = $unzip->get_error_message();
+			}
+		}
+	}
+
 	@unlink( $tmp );
-	if ( is_wp_error( $unzip ) ) {
+	if ( ! $extracted ) {
 		hlx_remove_dir( $extract_dir );
-		return array( 'ok' => false, 'message' => '解压失败：' . $unzip->get_error_message() );
+		return array( 'ok' => false, 'message' => '解压失败：' . $err . '（如持续出现，请联系主机商启用 php-zip 扩展）' );
 	}
 
 	// 5) 定位解压出的插件目录（含 huluxia2wp.php 的那一层）
@@ -6295,6 +6327,27 @@ function hlx_admin_page(): void {
 	.hlx-status-on{background:var(--hlx-success-light);color:var(--hlx-success)}
 	.hlx-status-off{background:var(--hlx-warning-light);color:var(--hlx-warning)}
 
+	/* ===== 确认对话框（模态框在 .hlx-wrap 外，需自带令牌） ===== */
+	.hlx-modal-mask{
+		--hlx-primary:#066fd1;--hlx-body:#1d2327;--hlx-muted:#646970;--hlx-faint:#a7aaad;
+		--hlx-border:#dce0e6;--hlx-border-light:#e9ecef;--hlx-bg:#f1f3f5;--hlx-card:#fff;
+		--hlx-radius:8px;--hlx-radius-sm:6px;--hlx-radius-pill:100rem;
+		--hlx-shadow-lg:0 4px 6px -2px rgba(9,30,66,.08),0 10px 15px -3px rgba(9,30,66,.13);
+		--hlx-warning:#bf8700;--hlx-warning-light:#fff8dd;--hlx-danger:#d63939;--hlx-danger-light:#fce8e8;
+		--hlx-success:#2da44e;--hlx-success-light:#e9f7ee;
+		position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100050;display:none;align-items:center;justify-content:center;
+		font:0.875rem/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+	}
+	.hlx-modal-mask.show{display:flex}
+	.hlx-modal{background:var(--hlx-card);border-radius:var(--hlx-radius);box-shadow:var(--hlx-shadow-lg);max-width:min(420px,calc(100vw - 40px));width:100%;padding:24px 26px;animation:hlxModalIn .18s ease}
+	@keyframes hlxModalIn{from{opacity:0;transform:scale(.96) translateY(8px)}to{opacity:1;transform:none}}
+	.hlx-modal-icon{width:40px;height:40px;border-radius:50%;background:var(--hlx-warning-light);color:var(--hlx-warning);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;margin-bottom:12px}
+	.hlx-modal-icon.hlx-danger-icon{background:var(--hlx-danger-light);color:var(--hlx-danger)}
+	.hlx-modal-title{font-size:15px;font-weight:600;margin-bottom:8px;color:var(--hlx-body)}
+	.hlx-modal-text{font-size:13px;color:var(--hlx-muted);line-height:1.7;word-break:break-word}
+	.hlx-modal-btns{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+	.hlx-modal-btns .button{min-width:88px}
+
 	/* ===== 组件：文章管理 ===== */
 	.hlx-manage-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px;padding:10px 12px;background:var(--hlx-bg);border-radius:var(--hlx-radius-sm)}
 	.hlx-manage-bar select{max-width:200px}
@@ -6454,6 +6507,37 @@ function hlx_admin_page(): void {
 
 		/* ── 后台任务：启动 + 轮询（关页面也能继续跑） ── */
 		var taskTimer = null;
+
+		/* 页内确认对话框（替代原生 confirm），全插件统一 */
+		function hlxConfirm(text, opts){
+			opts = opts || {};
+			return new Promise(function(resolve){
+				var mask = document.getElementById('hlx-confirm-mask');
+				if(!mask){ resolve(window.confirm(text)); return; }
+				document.getElementById('hlx-confirm-title').textContent = opts.title || '确认操作';
+				document.getElementById('hlx-confirm-text').textContent = text;
+				var icon = document.getElementById('hlx-confirm-icon');
+				if(opts.danger){ icon.textContent = '!'; icon.classList.add('hlx-danger-icon'); }
+				else { icon.textContent = '?'; icon.classList.remove('hlx-danger-icon'); }
+				var ok = document.getElementById('hlx-confirm-ok');
+				var no = document.getElementById('hlx-confirm-cancel');
+				ok.textContent = opts.okText || '确定';
+				ok.className = 'button button-primary' + (opts.danger ? ' hlx-danger' : '');
+				mask.style.display = 'flex';
+				function done(yes){
+					mask.style.display = 'none';
+					ok.removeEventListener('click', onOk);
+					no.removeEventListener('click', onNo);
+					mask.removeEventListener('click', onMask);
+				}
+				function onOk(){ done(); resolve(true); }
+				function onNo(){ done(); resolve(false); }
+				function onMask(e){ if(e.target === mask){ done(); resolve(false); } }
+				ok.addEventListener('click', onOk);
+				no.addEventListener('click', onNo);
+				mask.addEventListener('click', onMask);
+			});
+		}
 
 		function hlxTaskNonce(){
 			var g = document.getElementById('hlx-global-task-nonce');
@@ -6623,10 +6707,31 @@ function hlx_admin_page(): void {
 			c.addEventListener('change', hlxMgRefreshCount);
 		});
 
-		function hlxMgBatch(op, extra){
+		function hlxMgDoBatch(op, extra){
 			var ids = hlxMgSelected();
 			if(!ids.length){ toast('请先勾选文章', 'err'); return; }
-			if(op === 'delete' && !confirm('确定删除选中的 ' + ids.length + ' 篇采集文章？图片会一并删除。')) return;
+			var fd = new FormData();
+			fd.set('action', 'hlx_batch_posts');
+			fd.set('op', op);
+			fd.set('nonce', hlxTaskNonce());
+			fd.set('ids', JSON.stringify(ids));
+			if(extra){ for(var k in extra){ if(extra.hasOwnProperty(k)) fd.set(k, extra[k]); } }
+			return ajaxPost(fd);
+		}
+
+		function hlxMgBatch(op, extra){
+			var ids = hlxMgSelected();
+			if(op === 'delete'){
+				hlxConfirm('确定删除选中的 ' + ids.length + ' 篇采集文章？图片会一并删除。', {title:'批量删除', danger:true, okText:'删除'}).then(function(yes){ if(yes) hlxMgDoBatch(op); });
+				return;
+			}
+			if(!ids.length){ toast('请先勾选文章', 'err'); return; }
+			if(!ids.length){ toast('请先勾选文章', 'err'); return; }
+			if(op === 'delete'){
+				if(!ids.length){ toast('请先勾选文章', 'err'); return; }
+				hlxConfirm('确定删除选中的 ' + ids.length + ' 篇采集文章？图片会一并删除。', {title:'批量删除', danger:true, okText:'删除'}).then(function(yes){ if(yes) hlxMgDoBatch(op); });
+				return;
+			}
 			var fd = new FormData();
 			fd.set('action', 'hlx_batch_posts');
 			fd.set('op', op);
@@ -6809,33 +6914,35 @@ function hlx_admin_page(): void {
 		if(updBtn){
 			updBtn.addEventListener('click', function(){
 				if(!hlxUpdateInfo || !hlxUpdateInfo.url){ toast('请先检查更新', 'err'); return; }
-				if(!confirm('确定更新到 v' + hlxUpdateInfo.latest + '？\n更新前会自动备份当前版本。')) return;
-				updBtn.disabled = true;
-				updBtn.textContent = '更新中…';
-				hlxUpdStatus('正在更新…', '下载并校验中，请勿关闭页面', '');
+				hlxConfirm('更新到 v' + hlxUpdateInfo.latest + '。更新前会自动备份当前版本。', {title:'软件更新', okText:'立即更新'}).then(function(yes){
+					if(!yes) return;
+					updBtn.disabled = true;
+					updBtn.textContent = '更新中…';
+					hlxUpdStatus('正在更新…', '下载并校验中，请勿关闭页面', '');
 
-				var fd = new FormData();
-				fd.set('action', 'hlx_do_update');
-				fd.set('nonce', hlxTaskNonce());
-				fd.set('url', hlxUpdateInfo.url);
-				fd.set('sha256', hlxUpdateInfo.sha256 || '');
+					var fd = new FormData();
+					fd.set('action', 'hlx_do_update');
+					fd.set('nonce', hlxTaskNonce());
+					fd.set('url', hlxUpdateInfo.url);
+					fd.set('sha256', hlxUpdateInfo.sha256 || '');
 
-				ajaxPost(fd).then(function(r){
-					updBtn.disabled = false;
-					updBtn.textContent = '立即更新';
-					var d = (r.j && r.j.data) ? r.j.data : {};
-					if(r.j && r.j.success){
-						hlxUpdStatus('更新完成', d.message || '即将刷新后台', 'latest');
-						toast('✓ 更新完成', 'ok');
-						setTimeout(function(){ location.reload(); }, 1500);
-					} else {
-						hlxUpdStatus('更新失败', d.message || '未知错误（原版本未受影响）', 'error');
-						toast('✗ ' + (d.message || '更新失败'), 'err');
-					}
-				}).catch(function(e){
-					updBtn.disabled = false;
-					updBtn.textContent = '立即更新';
-					hlxUpdStatus('更新失败', e.message + '（原版本未受影响）', 'error');
+					ajaxPost(fd).then(function(r){
+						updBtn.disabled = false;
+						updBtn.textContent = '立即更新';
+						var d = (r.j && r.j.data) ? r.j.data : {};
+						if(r.j && r.j.success){
+							hlxUpdStatus('更新完成', d.message || '即将刷新后台', 'latest');
+							toast('✓ 更新完成', 'ok');
+							setTimeout(function(){ location.reload(); }, 1500);
+						} else {
+							hlxUpdStatus('更新失败', d.message || '未知错误（原版本未受影响）', 'error');
+							toast('✗ ' + (d.message || '更新失败'), 'err');
+						}
+					}).catch(function(e){
+						updBtn.disabled = false;
+						updBtn.textContent = '立即更新';
+						hlxUpdStatus('更新失败', e.message + '（原版本未受影响）', 'error');
+					});
 				});
 			});
 		}
@@ -6845,7 +6952,8 @@ function hlx_admin_page(): void {
 		var cleanBtn = document.getElementById('hlx-clean-img');
 		if(cleanBtn){
 			cleanBtn.addEventListener('click', function(){
-				if(!confirm('将扫描并删除「所属文章已不存在」的采集图片。继续？')) return;
+				hlxConfirm('将扫描并删除「所属文章已不存在」的采集图片。', {title:'清理孤儿图片', danger:true, okText:'开始清理'}).then(function(yes){
+				if(!yes) return;
 				cleanBtn.disabled = true;
 				var st = document.getElementById('hlx-clean-img-status');
 				st.textContent = '清理中…';
@@ -6860,9 +6968,10 @@ function hlx_admin_page(): void {
 					} else {
 						st.innerHTML = '<span style="color:#d63638">✗ ' + (d.message || '失败') + '</span>';
 					}
-				}).catch(function(e){
-					cleanBtn.disabled = false;
-					st.innerHTML = '<span style="color:#d63638">✗ ' + e.message + '</span>';
+					}).catch(function(e){
+						cleanBtn.disabled = false;
+						st.innerHTML = '<span style="color:#d63638">✗ ' + e.message + '</span>';
+					});
 				});
 			});
 		}
@@ -7144,6 +7253,17 @@ function hlx_admin_page(): void {
 	})();
 </script>
 	<script>/* toast 容器占位 */</script>
+	<div class="hlx-modal-mask" id="hlx-confirm-mask" style="display:none">
+		<div class="hlx-modal" role="dialog" aria-modal="true">
+			<div class="hlx-modal-icon" id="hlx-confirm-icon">?</div>
+			<div class="hlx-modal-title" id="hlx-confirm-title">确认操作</div>
+			<div class="hlx-modal-text" id="hlx-confirm-text"></div>
+			<div class="hlx-modal-btns">
+				<button type="button" class="button" id="hlx-confirm-cancel">取消</button>
+				<button type="button" class="button button-primary" id="hlx-confirm-ok">确定</button>
+			</div>
+		</div>
+	</div>
 	<?php
 }
 
