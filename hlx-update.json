@@ -1,7 +1,7 @@
 {
   "version": "1.19.0",
-  "url": "https://github.com/你的用户名/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "填release时生成的SHA",
+  "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
+  "sha256": "443146f8366fe800d847e573a05e6f58982fb891102fbd471d9793f47b6aa87e",
   "date": "2026-12-06",
-  "note": "示例清单：把「你的用户名」改成实际用户名即可用"
+  "note": "在线更新 + GitHub 发版"
 }

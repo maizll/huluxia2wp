@@ -2,7 +2,7 @@
 
 > 自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章，适配子比（Zibll）主题。
 
-[![版本](https://img.shields.io/badge/version-1.19.0-blue)](https://github.com/你的用户名/huluxia2wp/releases)
+[![版本](https://img.shields.io/badge/version-1.19.0-blue)](https://github.com/maizll/huluxia2wp/releases)
 [![PHP](https://img.shields.io/badge/php-%3E%3D8.0-purple)](https://www.php.net/)
 [![WordPress](https://img.shields.io/badge/wp-%3E%3D6.0-blue)](https://wordpress.org/)
 [![许可证](https://img.shields.io/badge/license-GPL--2.0-green)](./LICENSE)
@@ -22,7 +22,7 @@
 
 ### 方式一：WordPress 后台（推荐）
 
-1. 下载最新 [Release](https://github.com/你的用户名/huluxia2wp/releases) 里的 `huluxia2wp.zip`
+1. 下载最新 [Release](https://github.com/maizll/huluxia2wp/releases) 里的 `huluxia2wp.zip`
 2. 后台 → 插件 → 安装插件 → 上传插件 → 选择 zip → 启用
 3. 后台左侧出现「葫芦侠采集发布」
 
