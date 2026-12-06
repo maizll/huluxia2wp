@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.22.2
+ * Version:           1.22.4
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.22.2' );
+define( 'HLX_VERSION', '1.22.4' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -4543,6 +4543,38 @@ function hlx_cleanup_orphan_images( int $limit = 200 ): array {
 }
 
 /**
+ * AJAX：重新加载板块列表（下拉加载失败的显式重试入口）。
+ */
+function hlx_ajax_refresh_categories(): void {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_send_json_error( array( 'message' => '无权限' ), 403 );
+	}
+	check_ajax_referer( 'hlx_autosave', 'nonce' );
+
+	hlx_opt_flush_cache();
+	delete_transient( 'hlx_categories_cache' );
+
+	$cats = hlx_categories();
+	if ( $cats ) {
+		wp_send_json_success( array(
+			'cats'    => $cats,
+			'message' => sprintf( '板块列表已加载（%d 个）', count( $cats ) ),
+		) );
+	}
+
+	$backup = get_option( 'hlx_categories_backup', array() );
+	if ( is_array( $backup ) && $backup ) {
+		wp_send_json_success( array(
+			'cats'    => $backup,
+			'message' => sprintf( '接口暂不可用，已恢复上次缓存（%d 个板块）', count( $backup ) ),
+		) );
+	}
+
+	wp_send_json_error( array( 'message' => '葫芦侠接口无法访问，请稍后再试' ) );
+}
+add_action( 'wp_ajax_hlx_refresh_categories', 'hlx_ajax_refresh_categories' );
+
+/**
  * AJAX：清理孤儿图片
  */
 function hlx_ajax_cleanup_images(): void {
@@ -5406,9 +5438,13 @@ function hlx_admin_page(): void {
 											</option>
 										<?php endforeach; ?>
 									<?php else : ?>
-										<option value="">⚠ 板块列表加载失败，请检查网络后刷新</option>
+										<option value="">板块列表加载失败</option>
 									<?php endif; ?>
 								</select>
+								<div class="hlx-load-fail">
+									<span>板块列表加载失败，请检查网络后</span>
+									<button type="button" class="button button-small hlx-cat-retry">重试加载</button>
+								</div>
 								<p class="description">按住 Ctrl / ⌘ 可多选板块。</p>
 							</td>
 						</tr>
@@ -5505,9 +5541,11 @@ function hlx_admin_page(): void {
 								<option value="<?php echo esc_attr( $cat_id ); ?>" <?php selected( 43, (int) $cat_id ); ?>><?php echo esc_html( $cat_title ); ?></option>
 							<?php endforeach; ?>
 						<?php else : ?>
-							<option value="">⚠ 板块列表加载失败，请检查网络</option>
+							<option value="">板块列表加载失败</option>
 						<?php endif; ?>
 					</select>
+					<button type="button" class="button button-small hlx-cat-retry" style="margin-left:6px">重试</button>
+					<button type="button" class="button button-small hlx-cat-retry" style="margin-left:6px">重试</button>
 					<span>排序</span>
 					<select id="hlx-list-sort">
 						<option value="0">最新回复</option>
@@ -6355,6 +6393,11 @@ function hlx_admin_page(): void {
 	#hlx-mg-table td{font-size:13px}
 	#hlx-mg-table .hlx-mg-item{margin:0}
 
+	/* ===== 下拉加载失败态 ===== */
+	.hlx-select-failed{border-color:var(--hlx-warning)!important;background:var(--hlx-warning-light)}
+	.hlx-load-fail{display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px 12px;background:var(--hlx-warning-light);border:1px solid #f0d8a8;border-radius:var(--hlx-radius-sm);font-size:12px;color:var(--hlx-warning)}
+	.hlx-load-fail-icon{flex:none;width:18px;height:18px;border-radius:50%;background:var(--hlx-warning);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+
 	/* ===== 组件：新手向导 ===== */
 	.hlx-wizard{margin:0 0 18px;padding:14px 16px;background:var(--hlx-card);border:1px solid var(--hlx-border);border-radius:var(--hlx-radius)}
 	.hlx-wizard-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:13px;font-weight:600}
@@ -6509,6 +6552,30 @@ function hlx_admin_page(): void {
 		var taskTimer = null;
 
 		/* 页内确认对话框（替代原生 confirm），全插件统一 */
+		/* 清理 Release 说明：去 Markdown 符号、去 SHA 块，返回纯文本 */
+		function hlxCleanNote(md){
+			var lines = String(md||'').split('\n');
+			var out = [], inCode = false;
+			lines.forEach(function(l){
+				if(/^\s*```/.test(l)){ inCode = !inCode; return; }   // 代码块（SHA）整段跳过
+				if(inCode) return;
+				l = l.replace(/^#{1,6}\s*/,'').replace(/\*\*([^*]+)\*\*/g,'$1').replace(/^[-*]\s+/,'• ').trim();
+				if(!l) return;
+				if(/^SHA[-\s]?256/i.test(l)) return;
+				out.push(l);
+			});
+			return out.join('\n');
+		}
+		/* 取第一行有内容的摘要（限长） */
+		function hlxCleanNoteFirst(md, max){
+			var clean = hlxCleanNote(md);
+			var line = '';
+			var ls = clean.split('\n');
+			for(var i=0;i<ls.length;i++){ if(ls[i].trim()){ line = ls[i].trim(); break; } }
+			if(line.length > max) line = line.slice(0,max) + '…';
+			return line;
+		}
+
 		function hlxConfirm(text, opts){
 			opts = opts || {};
 			return new Promise(function(resolve){
@@ -6833,6 +6900,40 @@ function hlx_admin_page(): void {
 			if(lb) lb.classList.add('is-checked');
 		});
 
+		/* ── 板块列表重试 ── */
+		document.addEventListener('click', function(e){
+			var btn = e.target.closest('.hlx-cat-retry');
+			if(!btn) return;
+			e.preventDefault();
+			btn.disabled = true;
+			btn.textContent = '加载中…';
+			var fd = new FormData();
+			fd.set('action', 'hlx_refresh_categories');
+			fd.set('nonce', hlxTaskNonce());
+			ajaxPost(fd).then(function(r){
+				btn.disabled = false;
+				btn.textContent = '重试加载';
+				var d = (r.j && r.j.data) ? r.j.data : {};
+				if(!(r.j && r.j.success)){ toast('✗ ' + (d.message || '加载失败'), 'err'); return; }
+				var cats = d.cats || {};
+				var opts = '';
+				for(var id in cats){ if(cats.hasOwnProperty(id)) opts += '<option value="' + hlxEsc(String(id)) + '">' + hlxEsc(String(cats[id])) + '（ID:' + hlxEsc(String(id)) + '）</option>'; }
+				['hlx-categories','hlx-list-cat','hlx-preview-cat'].forEach(function(id){
+					var sel = document.getElementById(id);
+					if(!sel) return;
+					sel.classList.remove('hlx-select-failed');
+					sel.innerHTML = opts;
+				});
+				document.querySelectorAll('.hlx-load-fail').forEach(function(x){ x.remove(); });
+				document.querySelectorAll('.hlx-cat-retry').forEach(function(x){ x.remove(); });
+				toast('✓ ' + (d.message || '板块已加载'), 'ok');
+			}).catch(function(err){
+				btn.disabled = false;
+				btn.textContent = '重试加载';
+				toast('✗ ' + err.message, 'err');
+			});
+		});
+
 		/* ── 新手向导：关闭 ── */
 		var wzClose = document.getElementById('hlx-wizard-close');
 		if(wzClose){
@@ -6883,7 +6984,8 @@ function hlx_admin_page(): void {
 					if(d.error){ hlxUpdStatus('检查失败', d.error, 'error'); return; }
 
 					hlxUpdateInfo = d;
-					var desc = (d.date ? d.date + ' 发布' : '') + (d.note ? ' · ' + d.note : '');
+					var firstLine = hlxCleanNoteFirst(d.note, 60);
+					var desc = (d.date ? d.date + ' 发布' : '') + (firstLine ? ' · ' + firstLine : '');
 					if(d.has_update){
 						hlxUpdStatus('发现新版本 v' + d.latest, desc, 'available');
 						if(doBtn) doBtn.style.display = 'inline-flex';
@@ -6893,7 +6995,8 @@ function hlx_admin_page(): void {
 					}
 					var log = document.getElementById('hlx-changelog');
 					if(log){
-						if(d.note){ log.textContent = d.note; log.style.display = 'block'; }
+						var clean = hlxCleanNote(d.note);
+						if(clean){ log.textContent = clean; log.style.display = 'block'; }
 						else { log.style.display = 'none'; }
 					}
 					var last = document.getElementById('hlx-update-last');
