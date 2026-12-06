@@ -1,7 +1,7 @@
 {
-  "version": "1.22.3",
+  "version": "1.22.4",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "9bb93e6303e9d3ce24711a9aaf07ae45081d5e5f58bff8fa5d3302c7fa0cd861",
+  "sha256": "ce0456b64f7f2d408961a53db69471d5faa3ff28e5e05e4fa752aa4ff59b0f7d",
   "date": "2026-12-06",
-  "note": "更新页排版修复：状态区只显示日期与首行摘要，完整更新日志清理 Markdown 符号后单独展示，SHA 校验值不再出现在界面上"
+  "note": "下拉加载失败态重做：显式失败提示 + 一键重试（清缓存重新拉取，接口仍失败自动回退上次缓存）；更新页状态框只显示摘要，完整更新日志单独展示并清理 Markdown 符号"
 }
