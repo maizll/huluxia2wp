@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.20.0
+ * Version:           1.20.1
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.20.0' );
+define( 'HLX_VERSION', '1.20.1' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -378,18 +378,15 @@ function hlx_local_rewrite( string $html ): string {
 		}
 	}
 
-	// 首尾引导语：增加内容差异度（可关闭）
-	if ( '1' === (string) hlx_opt( 'rw_intro_outro', '1' ) ) {
+	// 首尾引导语：默认关闭（注入模板句是"AI 味"的主要来源，想要再开）
+	if ( '1' === (string) hlx_opt( 'rw_intro_outro', '0' ) ) {
 		$intros = array(
-			'<p>今天给大家带来一款不少朋友在找的资源，下面是详细信息和获取方式。</p>',
-			'<p>老规矩，直接上干货，需要的自取。</p>',
-			'<p>这个资源群里不少人问，这里整理发出来。</p>',
-			'<p>感兴趣的朋友往下看，文末有获取方式。</p>',
+			'<p>自己用了段时间才发的，直接说重点。</p>',
+			'<p>不多说，需要的直接看下面。</p>',
 		);
 		$outros = array(
-			'<p>使用中遇到问题欢迎在评论区留言，看到会回复。</p>',
-			'<p>资源收集不易，觉得有用的话点个赞再走~</p>',
-			'<p>以上内容亲测整理，转载请注明出处。</p>',
+			'<p>有问题评论区说。</p>',
+			'<p>就这些，用了有问题再回来补充。</p>',
 		);
 
 		// 与原文已有内容重复的句子不再注入（比如正文已有下载区就别再说"文末有获取方式"）
@@ -593,8 +590,7 @@ function hlx_verify_rewrite( string $src, string $out ): array {
 function hlx_rewrite_sentences( string $html ): string {
 	// 每条规则：正则 + 组号映射（避免 $1 转义踩坑）
 	$rules = array(
-		// "支持X" → "对X的支持"（要求 X 为纯中文且后面不跟数字，避免动到版本号）
-		array( 'pattern' => '#(^|[，。！？\s])(支持|兼容|适配)([一-龥]{2,10})(?![0-9A-Za-z])#u', 'out' => array( 1, '对', 3, '的', 2 ) ),
+
 		// "可以去X" → "可以前往X"
 		array( 'pattern' => '#([，。！？\s])可以去([一-龥]{2,8})#u', 'out' => array( 1, '可以前往', 2 ) ),
 		// "如果你想X" → "想X的话"
@@ -4574,7 +4570,7 @@ function hlx_default_options(): array {
 		'max_pages'           => '10',
 		'rw_sentence'         => '1',
 		'rw_punctuation'      => '1',
-		'rw_intro_outro'      => '1',
+		'rw_intro_outro'      => '0',
 		'update_manifest_url' => '',
 		'hide_wizard'          => '0',
 	);
