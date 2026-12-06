@@ -1,7 +1,7 @@
 {
-  "version": "1.21.2",
+  "version": "1.21.3",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "d5b10ca43cb4c16d3576110b95fa92baeb6cd8c14ba4f0bfcbf4904634fc52e7",
+  "sha256": "49c754f81de4a4ed3d5afb39f4aa4d3e223d567fc6f1d10d9f1364ad7576df1f",
   "date": "2026-12-06",
-  "note": "更新兜底地址写死为常量（jsdelivr @main），去除动态拼接；可在插件头部 HLX_UPDATE_FALLBACK_* 常量处自行修改"
+  "note": "移动端精修：表单标签左对齐、控件全宽 40px 触控目标、16px 字号防 iOS 缩放、导航单行横滑、向导紧凑化"
 }
