@@ -1,7 +1,7 @@
 {
-  "version": "1.20.1",
+  "version": "1.21.1",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "e4550f4b195b86ca64697ecafb5c959807bcc94f5bec6a437b7a2c26a757a22b",
+  "sha256": "33ef4b6d497a026177150df5ddfbf7b1a68198a4440aa0bb49bdb523bae3dbae",
   "date": "2026-12-06",
-  "note": "去 AI 味：删除病句式改写规则（\"对X的支持\"类），首尾模板注入默认关闭，保留全部安全的句式/同义词变换"
+  "note": "更新源国内可达性修复：GitHub 超时自动回退 jsdelivr CDN（清单与 zip 双兜底），无需任何配置"
 }
