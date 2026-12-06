@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.21.4
+ * Version:           1.21.5
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.21.4' );
+define( 'HLX_VERSION', '1.21.5' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -3871,42 +3871,83 @@ function hlx_check_update_github( string $owner, string $repo ): array {
 /**
  * 备份当前插件目录（用于回滚）。
  *
+ * 逐文件复制（插件只有 4 个文件），不依赖文件系统 API。
+ *
  * @return string 备份目录路径（失败返回空）
  */
 function hlx_backup_plugin(): string {
-	require_once ABSPATH . 'wp-admin/includes/file.php';
-
 	$uploads = wp_upload_dir();
 	if ( ! empty( $uploads['error'] ) ) {
 		return '';
 	}
+
 	$dir = trailingslashit( $uploads['basedir'] ) . 'hlx-backups/' . HLX_VERSION . '-' . gmdate( 'YmdHis' );
-	if ( ! wp_mkdir_p( $dir ) ) {
+	if ( ! wp_mkdir_p( trailingslashit( $dir ) . 'plugin' ) ) {
 		return '';
 	}
 
-	$src = HLX_PATH;
-	$dst = trailingslashit( $dir ) . 'plugin';
-	if ( ! $wp_filesystem() ) {
-		return '';
+	$copied = 0;
+	foreach ( array( 'huluxia2wp.php', 'readme.txt', 'uninstall.php', 'index.php' ) as $name ) {
+		$src = trailingslashit( HLX_PATH ) . $name;
+		if ( file_exists( $src ) && @copy( $src, trailingslashit( $dir ) . 'plugin/' . $name ) ) {
+			$copied++;
+		}
 	}
-	global $wp_filesystem;
-	if ( ! $wp_filesystem->copy( $src, $dst, true ) ) {
-		return '';
-	}
-	return $dir;
+
+	// 至少备份到主文件即算成功（新装站点可能只有主文件）
+	return $copied >= 1 ? $dir : '';
 }
 
 /**
- * 执行更新：下载 → 校验 SHA-256 → 备份 → 替换。
+ * 递归复制目录（PHP 原生，不依赖文件系统 API）。
+ */
+function hlx_copy_dir( string $src, string $dst ): int {
+	$n = 0;
+	if ( ! is_dir( $dst ) ) {
+		wp_mkdir_p( $dst );
+	}
+	$items = glob( rtrim( $src, '/\\' ) . '/*' );
+	foreach ( (array) $items as $item ) {
+		$name = basename( $item );
+		$to   = rtrim( $dst, '/\\' ) . '/' . $name;
+		if ( is_dir( $item ) ) {
+			$n += hlx_copy_dir( $item, $to );
+		} elseif ( @copy( $item, $to ) ) {
+			$n++;
+		}
+	}
+	return $n;
+}
+
+/**
+ * 递归删除目录（PHP 原生）。
+ */
+function hlx_remove_dir( string $dir ): void {
+	if ( ! is_dir( $dir ) ) {
+		return;
+	}
+	$items = glob( rtrim( $dir, '/\\' ) . '/*' );
+	foreach ( (array) $items as $item ) {
+		if ( is_dir( $item ) ) {
+			hlx_remove_dir( $item );
+		} else {
+			@unlink( $item );
+		}
+	}
+	@rmdir( $dir );
+}
+
+/**
+ * 执行更新：下载 → 校验 SHA-256 → 备份 → 解压到临时目录 → 逐文件替换。
  *
- * @param string $url     下载地址。
- * @param string $sha256  期望的 SHA-256（为空则跳过校验，不推荐）。
+ * 全程 PHP 原生文件操作，不依赖 WP Upgrader / 文件系统 API，
+ * 避免在部分主机上因凭据缺失触发致命错误。
+ *
+ * @param string $url    下载地址。
+ * @param string $sha256 期望的 SHA-256。
  * @return array ['ok'=>bool,'message'=>string]
  */
 function hlx_do_update( string $url, string $sha256 ): array {
-	global $wp_filesystem;
-
 	if ( '' === $url ) {
 		return array( 'ok' => false, 'message' => '下载地址为空' );
 	}
@@ -3919,11 +3960,6 @@ function hlx_do_update( string $url, string $sha256 ): array {
 		return array( 'ok' => false, 'message' => 'SHA-256 格式非法' );
 	}
 
-	require_once ABSPATH . 'wp-admin/includes/file.php';
-	require_once ABSPATH . 'wp-admin/includes/misc.php';
-	require_once ABSPATH . 'wp-admin/includes/plugin.php';
-	require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
-
 	// 1) 下载；GitHub 直链失败（国内常见）→ 用写死的 jsdelivr 兜底地址
 	$tmp = download_url( $url, 180 );
 	if ( is_wp_error( $tmp ) ) {
@@ -3935,12 +3971,10 @@ function hlx_do_update( string $url, string $sha256 ): array {
 	}
 
 	// 2) 校验 SHA-256（防篡改 / 防下载损坏）
-	if ( '' !== $sha256 ) {
-		$real = hash_file( 'sha256', $tmp );
-		if ( ! hash_equals( strtolower( $sha256 ), (string) $real ) ) {
-			@unlink( $tmp );
-			return array( 'ok' => false, 'message' => 'SHA-256 校验失败，文件可能已损坏或被篡改，已中止更新' );
-		}
+	$real = hash_file( 'sha256', $tmp );
+	if ( ! hash_equals( strtolower( $sha256 ), (string) $real ) ) {
+		@unlink( $tmp );
+		return array( 'ok' => false, 'message' => 'SHA-256 校验失败（文件可能已损坏或被篡改），已中止更新' );
 	}
 
 	// 3) 备份当前版本（回滚用）
@@ -3951,62 +3985,53 @@ function hlx_do_update( string $url, string $sha256 ): array {
 	}
 	hlx_log( sprintf( '📦 更新前已备份到：%s', $backup ) );
 
-	// 4) 用 WordPress 标准升级流程替换
-	if ( ! $wp_filesystem() ) {
+	// 4) 解压到独立临时目录（不污染 wp-content 根目录）
+	$extract_dir = get_temp_dir() . 'hlx-update-' . gmdate( 'YmdHis' ) . '-' . wp_rand( 1000, 9999 );
+	if ( ! wp_mkdir_p( $extract_dir ) ) {
 		@unlink( $tmp );
-		return array( 'ok' => false, 'message' => '文件系统初始化失败' );
+		return array( 'ok' => false, 'message' => '创建临时目录失败' );
 	}
 
-	$unzip = unzip_file( $tmp, WP_CONTENT_DIR );
+	require_once ABSPATH . 'wp-admin/includes/file.php';
+	$unzip = unzip_file( $tmp, $extract_dir );
+	@unlink( $tmp );
 	if ( is_wp_error( $unzip ) ) {
-		@unlink( $tmp );
+		hlx_remove_dir( $extract_dir );
 		return array( 'ok' => false, 'message' => '解压失败：' . $unzip->get_error_message() );
 	}
-	@unlink( $tmp );
 
-	// 解压出来的目录名可能是 huluxia2wp，统一改名
-	$src_dir = trailingslashit( WP_CONTENT_DIR ) . 'huluxia2wp';
-	if ( ! is_dir( $src_dir ) ) {
-		// 尝试其它名字
-		$candidates = glob( trailingslashit( WP_CONTENT_DIR ) . '*' );
-		foreach ( (array) $candidates as $cand ) {
-			if ( is_dir( $cand ) && file_exists( trailingslashit( $cand ) . 'huluxia2wp.php' ) ) {
-				$src_dir = trailingslashit( $cand );
-				break;
-			}
+	// 5) 定位解压出的插件目录（含 huluxia2wp.php 的那一层）
+	$src_dir = '';
+	$stack   = array( $extract_dir );
+	while ( $stack ) {
+		$cur = array_pop( $stack );
+		if ( file_exists( rtrim( $cur, '/\\' ) . '/huluxia2wp.php' ) ) {
+			$src_dir = $cur;
+			break;
+		}
+		foreach ( (array) glob( rtrim( $cur, '/\\' ) . '/*', GLOB_ONLYDIR ) as $sub ) {
+			$stack[] = $sub;
 		}
 	}
 
-	if ( ! is_dir( $src_dir ) || ! file_exists( trailingslashit( $src_dir ) . 'huluxia2wp.php' ) ) {
+	if ( '' === $src_dir ) {
+		hlx_remove_dir( $extract_dir );
 		return array( 'ok' => false, 'message' => '更新包结构异常（未找到 huluxia2wp.php）' );
 	}
 
-	// 替换插件文件（只覆盖插件目录内的文件，不动其它插件）
-	$target = rtrim( HLX_PATH, '/\\' );
-	$replaced = 0;
-	$files = glob( trailingslashit( $src_dir ) . '*' );
-	foreach ( (array) $files as $file ) {
-		$name = basename( $file );
-		// 跳过危险文件
-		if ( in_array( $name, array( 'index.php' ), true ) && 'index.php' !== $name ) {
-			continue;
-		}
-		if ( is_dir( $file ) ) {
-			continue;
-		}
-		if ( $wp_filesystem->copy( $file, trailingslashit( $target ) . $name, true ) ) {
-			$replaced++;
-		}
+	// 6) 逐文件替换（只覆盖插件目录内的文件）
+	$replaced = hlx_copy_dir( $src_dir, HLX_PATH );
+	hlx_remove_dir( $extract_dir );
+
+	if ( $replaced < 1 ) {
+		return array( 'ok' => false, 'message' => '文件替换失败（检查插件目录写入权限），原版本未受影响' );
 	}
 
-	// 清理解压目录
-	$wp_filesystem->delete( $src_dir, true );
-
-	hlx_log( sprintf( '✅ 更新完成：替换 %d 个文件（原版本 %s 已备份）', $replaced, HLX_VERSION ) );
+	hlx_log( sprintf( '✅ 更新完成：替换 %d 个文件（原版本 %s 已备份到 %s）', $replaced, HLX_VERSION, $backup ) );
 
 	return array(
 		'ok'      => true,
-		'message' => sprintf( '更新完成，已替换 %d 个文件。原版本备份：%s', $replaced, $backup ),
+		'message' => sprintf( '更新完成，已替换 %d 个文件。原版本已备份到 %s', $replaced, $backup ),
 	);
 }
 
@@ -4035,7 +4060,12 @@ function hlx_ajax_do_update(): void {
 	$url    = isset( $_POST['url'] ) ? esc_url_raw( wp_unslash( $_POST['url'] ) ) : '';
 	$sha256 = isset( $_POST['sha256'] ) ? strtolower( trim( sanitize_text_field( wp_unslash( $_POST['sha256'] ) ) ) ) : '';
 
-	$result = hlx_do_update( $url, $sha256 );
+	try {
+		$result = hlx_do_update( $url, $sha256 );
+	} catch ( Throwable $e ) {
+		$result = array( 'ok' => false, 'message' => '更新过程出错：' . $e->getMessage() . '（原版本未受影响）' );
+	}
+
 	if ( $result['ok'] ) {
 		wp_send_json_success( array( 'message' => $result['message'] ) );
 	}
