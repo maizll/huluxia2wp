@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.25.1
+ * Version:           1.26.0
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.25.1' );
+define( 'HLX_VERSION', '1.26.0' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -6181,64 +6181,62 @@ function hlx_admin_page(): void {
 		<?php endif; ?>
 
 		<?php if ( true ) : ?>
-		<div class="hlx-tab-panel" data-tab="about" <?php echo 'about' === $active_tab ? '' : 'style="display:none"'; ?>>
-			<div class="hlx-card hlx-card-wide hlx-upd-card">
-				<div class="hlx-upd-hero">
-					<div class="hlx-upd-ver">
-						<div class="hlx-upd-ver-label">当前版本</div>
-						<div class="hlx-upd-ver-num">v<?php echo esc_html( HLX_VERSION ); ?></div>
+			<div style="background:#fff;border:1px solid #dce0e6;border-radius:8px;padding:22px 24px;margin-bottom:16px">
+				<div style="display:flex;gap:28px;align-items:center;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid #e9ecef">
+					<div>
+						<div style="font-size:12px;color:#646970;margin-bottom:2px">当前版本</div>
+						<div style="font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.1">v<?php echo esc_html( HLX_VERSION ); ?></div>
 					</div>
-					<div class="hlx-upd-status" id="hlx-update-status">
-						<div class="hlx-upd-status-title">未检查</div>
-						<div class="hlx-upd-status-desc">点击下方「检查更新」获取最新版本信息</div>
+					<div id="hlx-upd-status" style="flex:1;min-width:220px;border-radius:6px;padding:10px 14px;background:#f1f3f5;border-left:3px solid #a7aaad">
+						<div id="hlx-upd-status-title" style="font-size:13px;font-weight:600;color:#1d2327">未检查</div>
+						<div id="hlx-upd-status-desc" style="font-size:12px;color:#646970;margin-top:2px;line-height:1.6">点击下方「检查更新」获取最新版本信息</div>
 					</div>
 				</div>
-
-				<div class="hlx-upd-actions">
-					<button type="button" class="button" id="hlx-check-update"><?php echo hlx_icon( 'refresh', 15 ); ?> 检查更新</button>
-					<button type="button" class="button button-primary" id="hlx-do-update" style="display:none">立即更新</button>
-					<span class="hlx-upd-last" id="hlx-update-last"></span>
+				<div style="display:flex;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap">
+					<button type="button" class="button" id="hlx-check-update" style="display:inline-flex;align-items:center;gap:6px">检查更新</button>
+					<button type="button" class="button button-primary" id="hlx-do-update" style="display:none;padding:5px 24px;font-weight:600">立即更新</button>
+					<span id="hlx-update-last" style="font-size:12px;color:#a7aaad"></span>
 				</div>
-
-				<pre class="hlx-changelog" id="hlx-changelog" style="display:none"></pre>
+				<pre id="hlx-changelog" style="display:none;margin:16px 0 0;padding:12px 16px;background:#f1f3f5;border-radius:6px;font-size:12px;line-height:1.9;color:#50575e;white-space:pre-wrap;word-break:break-word;font-family:inherit"></pre>
 			</div>
 
-			<div class="hlx-card hlx-card-wide">
-				<h2 class="hlx-card-title"><?php echo hlx_icon( 'shield', 16 ); ?> 更新安全机制</h2>
-				<div class="hlx-safe-grid">
-					<div class="hlx-safe-item"><strong>自动备份</strong>更新前备份到 uploads/hlx-backups/，可随时还原</div>
-					<div class="hlx-safe-item"><strong>SHA-256 校验</strong>文件被篡改或损坏时中止更新</div>
-					<div class="hlx-safe-item"><strong>最小替换范围</strong>只覆盖本插件目录，不触碰其它文件</div>
-					<div class="hlx-safe-item"><strong>出错保护</strong>任何异常都会中止并保留原版本</div>
+			<div style="background:#fff;border:1px solid #dce0e6;border-radius:8px;padding:18px 20px;margin-bottom:16px">
+				<div style="font-size:14px;font-weight:600;margin-bottom:12px">更新安全机制</div>
+				<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;font-size:12px;line-height:1.7">
+					<div style="background:#f1f3f5;border-radius:6px;padding:10px 12px"><b style="display:block;margin-bottom:2px">自动备份</b><span style="color:#646970">更新前备份到 uploads/hlx-backups/，保留最近 5 份，可随时还原</span></div>
+					<div style="background:#f1f3f5;border-radius:6px;padding:10px 12px"><b style="display:block;margin-bottom:2px">SHA-256 校验</b><span style="color:#646970">文件被篡改或损坏时中止更新</span></div>
+					<div style="background:#f1f3f5;border-radius:6px;padding:10px 12px"><b style="display:block;margin-bottom:2px">最小替换</b><span style="color:#646970">只覆盖本插件目录，不触碰其它文件</span></div>
+					<div style="background:#f1f3f5;border-radius:6px;padding:10px 12px"><b style="display:block;margin-bottom:2px">出错保护</b><span style="color:#646970">任何异常都会中止并保留原版本</span></div>
 				</div>
 			</div>
 
-			<div class="hlx-card hlx-card-wide">
-				<h2 class="hlx-card-title"><?php echo hlx_icon( 'settings', 16 ); ?> 使用说明</h2>
-				<div class="hlx-guide">
-					<div class="hlx-guide-item"><span>第一次使用</span>「采集设置」选板块 → 选分类 → 保存 → 点「立即采集」</div>
-					<div class="hlx-guide-item"><span>日常维护</span>「文章管理」批量分类 / 删除 / 同步原帖；「采集统计」看产量与健康度</div>
-					<div class="hlx-guide-item"><span>进度在哪</span>采集是后台任务，关页面继续跑；回来刷新页面看顶部进度条</div>
-					<div class="hlx-guide-item"><span>图片裂图</span>已自动绕过图床防盗链；仍裂图时在「子比适配」开启图片代理</div>
+			<div style="background:#fff;border:1px solid #dce0e6;border-radius:8px;padding:18px 20px;margin-bottom:16px">
+				<div style="font-size:14px;font-weight:600;margin-bottom:12px">使用说明</div>
+				<div style="font-size:12px;line-height:2">
+					<div><b style="color:#066fd1">第一次使用</b>　「采集设置」选板块 → 选分类 → 保存 → 点「立即采集」</div>
+					<div><b style="color:#066fd1">日常维护</b>　「文章管理」批量分类 / 删除 / 同步原帖；「采集统计」看产量与健康度</div>
+					<div><b style="color:#066fd1">进度在哪</b>　采集是后台任务，关页面继续跑；回来刷新看顶部进度条</div>
+					<div><b style="color:#066fd1">图片裂图</b>　已自动绕过图床防盗链；仍裂图时在「子比适配」开启图片代理</div>
 				</div>
 			</div>
 
-			<div class="hlx-card hlx-card-wide">
-				<h2 class="hlx-card-title"><?php echo hlx_icon( 'settings', 16 ); ?> 更新源设置 <span class="hlx-hint">默认 GitHub，国内服务器自动回退 jsdelivr CDN</span></h2>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th>更新源地址</th>
-						<td>
-							<input type="text" id="hlx-update-url" class="regular-text" value="<?php echo esc_attr( hlx_update_manifest_url() ); ?>" placeholder="https://api.github.com/repos/maizll/huluxia2wp/releases/latest">
-							<p class="description">支持两种格式：GitHub Releases 地址（<code>api.github.com/repos/用户/仓库/releases/latest</code>）或自建 JSON（<code>{"version":"...","url":"...","sha256":"..."}</code>）。自建服务器请填公网地址。</p>
-						</td>
-					</tr>
-				</table>
+			<div style="background:#fff;border:1px solid #dce0e6;border-radius:8px;padding:18px 20px;margin-bottom:16px">
+				<details>
+					<summary style="cursor:pointer;font-size:13px;font-weight:600;color:#646970">高级设置 · 更新源（默认 GitHub，无需修改）</summary>
+					<table class="form-table" role="presentation" style="margin-top:10px">
+						<tr>
+							<th>更新源地址</th>
+							<td>
+								<input type="text" id="hlx-update-url" class="regular-text" value="<?php echo esc_attr( hlx_update_manifest_url() ); ?>" placeholder="https://api.github.com/repos/maizll/huluxia2wp/releases/latest">
+								<p class="description">默认 GitHub Releases（国内自动回退 jsdelivr CDN）。自建服务器可填公网 JSON 地址，留空恢复默认。</p>
+							</td>
+						</tr>
+					</table>
+				</details>
 			</div>
-		</div>
-		<?php endif; ?>
+		</div><!-- /tab about -->
 
-				<?php if ( true ) : ?>
+			<div class="hlx-tab-panel" data-tab="manage
 				<div class="hlx-tab-panel" data-tab="manage" <?php echo 'manage' === $active_tab ? '' : 'style="display:none"'; ?>>
 			<?php
 			// 已采集文章列表
@@ -6480,6 +6478,7 @@ function hlx_admin_page(): void {
 			</div>
 		</div>
 	</div>
+		</div><!-- /logs -->
 		</div><!-- /hlx-content -->
 		</div><!-- /hlx-layout -->
 <style>
@@ -7361,11 +7360,22 @@ function hlx_admin_page(): void {
 		var hlxUpdateInfo = null;
 
 		function hlxUpdStatus(title, desc, mode){
-			var st = document.getElementById('hlx-update-status');
+			var st = document.getElementById('hlx-upd-status');
 			if(!st) return;
-			st.className = 'hlx-upd-status' + (mode ? ' ' + mode : '');
-			st.querySelector('.hlx-upd-status-title').textContent = title;
-			st.querySelector('.hlx-upd-status-desc').textContent = desc;
+			var t = document.getElementById('hlx-upd-status-title');
+			var d = document.getElementById('hlx-upd-status-desc');
+			var styles = {
+				'':          {bg:'#f1f3f5', bar:'#a7aaad', tc:'#1d2327'},
+				'latest':    {bg:'#e9f7ee', bar:'#2da44e', tc:'#2da44e'},
+				'available': {bg:'#fff8dd', bar:'#bf8700', tc:'#bf8700'},
+				'error':     {bg:'#fce8e8', bar:'#d63939', tc:'#d63638'}
+			};
+			var s = styles[mode || ''] || styles[''];
+			st.style.background = s.bg;
+			st.style.borderLeft = '3px solid ' + s.bar;
+			t.style.color = s.tc;
+			t.textContent = title;
+			d.textContent = desc;
 		}
 
 		if(chkBtn){
