@@ -6181,6 +6181,7 @@ function hlx_admin_page(): void {
 		<?php endif; ?>
 
 		<?php if ( true ) : ?>
+		<div class="hlx-tab-panel" data-tab="about" <?php echo 'about' === $active_tab ? '' : 'style="display:none"'; ?>>
 			<div style="background:#fff;border:1px solid #dce0e6;border-radius:8px;padding:22px 24px;margin-bottom:16px">
 				<div style="display:flex;gap:28px;align-items:center;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid #e9ecef">
 					<div>
@@ -6193,7 +6194,7 @@ function hlx_admin_page(): void {
 					</div>
 				</div>
 				<div style="display:flex;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap">
-					<button type="button" class="button" id="hlx-check-update" style="display:inline-flex;align-items:center;gap:6px">检查更新</button>
+					<button type="button" class="button" id="hlx-check-update">检查更新</button>
 					<button type="button" class="button button-primary" id="hlx-do-update" style="display:none;padding:5px 24px;font-weight:600">立即更新</button>
 					<span id="hlx-update-last" style="font-size:12px;color:#a7aaad"></span>
 				</div>
@@ -6234,9 +6235,25 @@ function hlx_admin_page(): void {
 					</table>
 				</details>
 			</div>
-		</div><!-- /tab about -->
+				</div>
+			</div>
 
-			<div class="hlx-tab-panel" data-tab="manage
+			<div class="hlx-card hlx-card-wide">
+				<h2 class="hlx-card-title"><?php echo hlx_icon( 'settings', 16 ); ?> 更新源设置 <span class="hlx-hint">默认 GitHub，国内服务器自动回退 jsdelivr CDN</span></h2>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th>更新源地址</th>
+						<td>
+							<input type="text" id="hlx-update-url" class="regular-text" value="<?php echo esc_attr( hlx_update_manifest_url() ); ?>" placeholder="https://api.github.com/repos/maizll/huluxia2wp/releases/latest">
+							<p class="description">支持两种格式：GitHub Releases 地址（<code>api.github.com/repos/用户/仓库/releases/latest</code>）或自建 JSON（<code>{"version":"...","url":"...","sha256":"..."}</code>）。自建服务器请填公网地址。</p>
+						</td>
+					</tr>
+				</table>
+			</div>
+		</div>
+		<?php endif; ?>
+
+				<?php if ( true ) : ?>
 				<div class="hlx-tab-panel" data-tab="manage" <?php echo 'manage' === $active_tab ? '' : 'style="display:none"'; ?>>
 			<?php
 			// 已采集文章列表
@@ -6478,7 +6495,6 @@ function hlx_admin_page(): void {
 			</div>
 		</div>
 	</div>
-		</div><!-- /logs -->
 		</div><!-- /hlx-content -->
 		</div><!-- /hlx-layout -->
 <style>
