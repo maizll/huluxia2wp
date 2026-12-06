@@ -1,7 +1,7 @@
 {
-  "version": "1.21.3",
+  "version": "1.21.4",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "49c754f81de4a4ed3d5afb39f4aa4d3e223d567fc6f1d10d9f1364ad7576df1f",
+  "sha256": "77515bc38e281b778bbe3f92783e858dc9de450685b9addcc44e052cb51128b1",
   "date": "2026-12-06",
-  "note": "移动端精修：表单标签左对齐、控件全宽 40px 触控目标、16px 字号防 iOS 缩放、导航单行横滑、向导紧凑化"
+  "note": "更新检查加固：SHA-256 优先从 Release 说明读取（随 API 单次请求返回），校验文件请求失败不再导致检查失败"
 }
