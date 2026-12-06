@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.23.0
+ * Version:           1.24.0
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.23.0' );
+define( 'HLX_VERSION', '1.24.0' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -841,6 +841,21 @@ function hlx_filter_content( string $html, string $keep_url = '' ): array {
  * @return string|null
  */
 function hlx_skip_reason( array $post ): ?string {
+	// 图片资源帖：无条件放行（不受热门/垃圾/下载链接规则影响）
+	if ( hlx_is_image_post( $post ) ) {
+		return null;
+	}
+
+	// 只采集热门帖
+	if ( '1' === (string) hlx_opt( 'hot_only', '0' ) && ! hlx_is_hot_post( $post ) ) {
+		return '不够热门';
+	}
+
+	// 垃圾帖（灌水/低价值求助）——热门帖在 hlx_is_junk_post 内部已豁免
+	if ( hlx_is_junk_post( $post ) ) {
+		return '垃圾帖（低热度）';
+	}
+
 	if ( '1' === (string) hlx_opt( 'skip_no_download', '1' ) && empty( $post['appUrl'] ) ) {
 		return '无下载链接';
 	}
@@ -856,6 +871,136 @@ function hlx_skip_reason( array $post ): ?string {
 		}
 	}
 	return null;
+}
+
+/**
+ * 取帖子的热度指标（列表接口就有，省详情请求）。
+ *
+ * @param array $post 帖子数据。
+ * @return array praise/comment/hit
+ */
+function hlx_post_heat( array $post ): array {
+	return array(
+		'praise'  => (int) ( $post['praise'] ?? 0 ),
+		'comment' => (int) ( $post['commentCount'] ?? 0 ),
+		'hit'     => (int) ( $post['hit'] ?? 0 ),
+	);
+}
+
+/**
+ * 判断帖子是否达到「热门」标准。
+ *
+ * 三项任一达标即算热门（点赞 / 评论 / 浏览）。
+ * 阈值基于葫芦侠实际分布：评论中位 4、p75=20；点赞 p75=3；浏览 p75=629。
+ *
+ * @param array $post 帖子数据。
+ * @return bool
+ */
+function hlx_is_hot_post( array $post ): bool {
+	if ( '1' !== (string) hlx_opt( 'hot_only', '0' ) ) {
+		return false;
+	}
+	$h = hlx_post_heat( $post );
+	return $h['praise'] >= (int) hlx_opt( 'hot_min_praise', 5 )
+		|| $h['comment'] >= (int) hlx_opt( 'hot_min_comments', 10 )
+		|| $h['hit'] >= (int) hlx_opt( 'hot_min_hit', 500 );
+}
+
+/**
+ * 判断帖子是否为「垃圾帖」（低价值灌水/求助帖）。
+ *
+ * 按标题标签识别：求助、热聊、闲聊、讨论、水贴、签到、吐槽 等。
+ * 如果帖子本身很热门则不算垃圾（好求助帖大家都在讨论，值得采集）。
+ *
+ * @param array $post 帖子数据。
+ * @return bool
+ */
+function hlx_is_junk_post( array $post ): bool {
+	if ( '1' !== (string) hlx_opt( 'skip_junk_posts', '0' ) ) {
+		return false;
+	}
+	// 热门帖不判为垃圾
+	$h = hlx_post_heat( $post );
+	if ( $h['praise'] >= (int) hlx_opt( 'hot_min_praise', 5 )
+		|| $h['comment'] >= (int) hlx_opt( 'hot_min_comments', 10 )
+		|| $h['hit'] >= (int) hlx_opt( 'hot_min_hit', 500 ) ) {
+		return false;
+	}
+
+	$title = (string) ( $post['title'] ?? '' );
+	// 标题标签【xxx】或开头的分类词
+	if ( preg_match( '/【(?:求助|求助帖|热聊|闲聊|讨论|水贴|签到|吐槽|反馈|招募|灌水|扯淡|闲聊贴|问个问题)】/u', $title ) ) {
+		return true;
+	}
+	// 无标签但标题本身就是这些词
+	if ( preg_match( '/^(?:求助|求资源|求解答|有没有人|谁知道|求助帖|讨论一下)/u', trim( $title ) ) ) {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * 判断帖子是否为「图片资源帖」。
+ *
+ * 这类帖子整篇内容就是几张图（壁纸/图集/素材），没有下载链接，
+ * 但它本身就是资源 —— 不应该被「无下载链接」规则误杀。
+ *
+ * 判定依据：
+ * 1. 图片数量达到阈值（默认 3 张）
+ * 2. 正文文字很少（默认 200 字以内）—— 说明主体是图不是文
+ * 3. 没有应用下载链接
+ *
+ * @param array $post 帖子数据。
+ * @return bool
+ */
+function hlx_is_image_post( array $post ): bool {
+	if ( '1' !== (string) hlx_opt( 'keep_image_posts', '1' ) ) {
+		return false;
+	}
+
+	$imgs = (array) ( $post['images'] ?? array() );
+	$min  = max( 1, (int) hlx_opt( 'image_post_min_images', 3 ) );
+	if ( count( $imgs ) < $min ) {
+		return false;
+	}
+
+	// 有应用下载链接 → 是应用帖，不是图片帖
+	if ( ! empty( $post['appUrl'] ) ) {
+		return false;
+	}
+
+	// 正文里没有任何网盘链接 → 确认没有可下载资源
+	$detail = (string) ( $post['detail'] ?? '' );
+	if ( hlx_extract_download_links( $detail ) ) {
+		return false;
+	}
+
+	$text     = trim( wp_strip_all_tags( $detail ) );
+	$text_len = function_exists( 'mb_strlen' ) ? mb_strlen( $text ) : strlen( $text );
+	if ( $text_len <= 0 ) {
+		$text_len = 1;
+	}
+
+	// 判定一：图片密度足够高（每百字至少 1 张图）——最可靠的信号
+	//   图片资源帖：图3/文36、图9/文426、图4/文282  → 密度 0.08 / 0.021 / 0.014
+	//   资讯长文：图4/文2169、图9/文3495           → 密度 0.0018 / 0.0026
+	$density   = count( $imgs ) / $text_len;
+	$min_ratio = max( 0.001, (float) hlx_opt( 'image_post_density', 0.01 ) );
+	if ( $density >= $min_ratio ) {
+		return true;
+	}
+
+	// 判定二：标题明确是图片资源 + 正文不太长
+	$max_text = max( 0, (int) hlx_opt( 'image_post_max_text', 800 ) );
+	if ( $text_len > $max_text ) {
+		return false;
+	}
+	$title = (string) ( $post['title'] ?? '' );
+	if ( preg_match( '/壁纸|图包|图集|素材|表情包|头像|签名|套图|写真|美化|图片|图标|主题|模型|涂装/u', $title ) ) {
+		return true;
+	}
+
+	return false;
 }
 
 /**
@@ -2730,6 +2875,7 @@ function hlx_publish_post( array $post ): int|false {
 		}
 	}
 
+	$is_image_post = hlx_is_image_post( $post );
 	$skip_reason = hlx_skip_reason( $post );
 	if ( null !== $skip_reason ) {
 		hlx_log( sprintf( '- 跳过[%s]：%s', $skip_reason, isset( $post['title'] ) ? $post['title'] : '' ) );
@@ -2774,6 +2920,15 @@ function hlx_publish_post( array $post ): int|false {
 
 	// 图库：core/gallery 区块（一张图也用图库样式，前后台统一）
 	if ( $image_entries ) {
+		if ( $is_image_post ) {
+			$body .= hlx_block_paragraph(
+				sprintf(
+					'<strong>%s</strong>（%d 张）',
+					esc_html__( '图片资源', 'huluxia2wp' ),
+					count( $image_entries )
+				)
+			);
+		}
 		$body .= hlx_block_gallery( $image_entries );
 	}
 
@@ -2819,9 +2974,10 @@ function hlx_publish_post( array $post ): int|false {
 		} else {
 			$download_block = $button;
 		}
-		$label = '1' === (string) hlx_opt( 'show_download_label', '1' )
-			? hlx_block_paragraph( '<strong>' . esc_html__( '下载地址：', 'huluxia2wp' ) . '</strong>' )
-			: '';
+		$label = '';
+		if ( ! $is_image_post && '1' === (string) hlx_opt( 'show_download_label', '1' ) ) {
+			$label = hlx_block_paragraph( '<strong>' . esc_html__( '下载地址：', 'huluxia2wp' ) . '</strong>' );
+		}
 		$download_block = $label . $info_block . $download_block;
 	} else {
 		// 无下载链接时不输出下载区
@@ -2976,9 +3132,11 @@ function hlx_crawl_all_inner( ?int $limit = null ): int {
 	$banned      = trim( (string) hlx_opt( 'banned', '' ) );
 	$cat_map     = hlx_categories();
 
-	$published = 0;
-	$scanned   = 0;
-	$dup       = 0;
+	$published    = 0;
+	$scanned      = 0;
+	$dup          = 0;
+	$skipped_junk = 0;
+	$skipped_cold = 0;
 	$reasons   = array(); // 原因 => 次数
 	$banned_hit = 0;
 	$kw_miss    = 0;
@@ -3001,6 +3159,19 @@ function hlx_crawl_all_inner( ?int $limit = null ): int {
 					break;
 				}
 				$title = isset( $post['title'] ) ? $post['title'] : '';
+
+				// ── 列表阶段预过滤：垃圾帖 / 不够热门的直接跳过，
+				//    省掉详情接口请求（列表里已有热度字段）──
+				// 图片资源帖豁免（列表里就有 images 字段，足够判定）
+				$is_img_post = hlx_is_image_post( $post );
+				if ( ! $is_img_post && hlx_is_junk_post( $post ) ) {
+					$skipped_junk++;
+					continue;
+				}
+				if ( ! $is_img_post && '1' === (string) hlx_opt( 'hot_only', '0' ) && ! hlx_is_hot_post( $post ) ) {
+					$skipped_cold++;
+					continue;
+				}
 
 				// 标题白名单
 				if ( $keywords ) {
@@ -3048,7 +3219,7 @@ function hlx_crawl_all_inner( ?int $limit = null ): int {
 				if ( $result ) {
 					$published++;
 					$published_titles[] = $title;
-					hlx_log( sprintf( '✓ 发布 [%s] %s', $cat_name, $title ) );
+					hlx_log( sprintf( '✓ 发布 [%s] %s%s', $cat_name, $title, $is_image_post ? '（图片资源帖）' : '' ) );
 				} elseif ( hlx_post_exists( (int) $post['postID'] ) ) {
 					$dup++;
 				} else {
@@ -3070,6 +3241,12 @@ function hlx_crawl_all_inner( ?int $limit = null ): int {
 
 	// 汇总：写日志 + 存 option 供后台提示展示
 	$summary_parts = array( sprintf( '发布 %d', $published ) );
+	if ( ! empty( $skipped_junk ) ) {
+		$summary_parts[] = sprintf( '垃圾帖过滤 %d', $skipped_junk );
+	}
+	if ( ! empty( $skipped_cold ) ) {
+		$summary_parts[] = sprintf( '不够热门 %d', $skipped_cold );
+	}
 	if ( $dup ) {
 		$summary_parts[] = sprintf( '重复 %d', $dup );
 	}
@@ -4664,6 +4841,15 @@ function hlx_default_options(): array {
 		'log_timing'          => '1',
 		'delete_images_with_post' => '1',
 		'img_proxy'           => '0',
+		'keep_image_posts'    => '1',
+		'image_post_min_images'=> '3',
+		'image_post_max_text' => '800',
+		'image_post_density'  => '0.01',
+		'hot_only'            => '0',
+		'hot_min_praise'      => '5',
+		'hot_min_comments'    => '10',
+		'hot_min_hit'         => '500',
+		'skip_junk_posts'     => '0',
 		'featured_image'      => '1',
 		'featured_download'   => '1',
 		'auto_excerpt'        => '1',
@@ -4714,6 +4900,13 @@ function hlx_sanitize_options( mixed $input ): array {
 			'per_run', 'interval_hours', 'wp_category', 'min_content_length' => absint( $raw ),
 			'request_gap_ms'                    => min( 5000, absint( $raw ) ),
 			'max_pages'                         => max( 1, min( 100, absint( $raw ) ) ),
+			'image_post_min_images'             => max( 1, min( 50, absint( $raw ) ) ),
+			'image_post_max_text'               => max( 0, min( 5000, absint( $raw ) ) ),
+			'image_post_density'                => max( 0.001, min( 1, (float) $raw ) ),
+			'hot_min_praise'                    => max( 0, absint( $raw ) ),
+			'hot_min_comments'                  => max( 0, absint( $raw ) ),
+			'hot_min_hit'                       => max( 0, absint( $raw ) ),
+			'hot_only', 'skip_junk_posts'       => '1' === (string) $raw ? '1' : '0',
 			'update_manifest_url'               => esc_url_raw( trim( (string) $raw ) ),
 			'zibll_pay_price'                          => (float) $raw,
 			'ai_url'                                   => esc_url_raw( (string) $raw ),
@@ -4727,7 +4920,8 @@ function hlx_sanitize_options( mixed $input ): array {
 			'auto_category', 'auto_category_tags', 'auto_topics', 'auto_topics_board', 'auto_topics_tags',
 			'show_app_info', 'show_source_line', 'show_download_label', 'filter_junk',
 			'img_fast_size', 'log_timing', 'delete_images_with_post', 'img_proxy',
-			'featured_image', 'featured_download', 'auto_excerpt' => '1' === (string) $raw ? '1' : '0',
+			'featured_image', 'featured_download', 'auto_excerpt',
+			'keep_image_posts' => '1' === (string) $raw ? '1' : '0',
 			default                                    => sanitize_text_field( (string) $raw ),
 		};
 	}
@@ -5629,7 +5823,12 @@ function hlx_admin_page(): void {
 						<tr>
 							<th>跳过条件</th>
 							<td>
-								<label class="hlx-switch"><input type="hidden" name="hlx_options[skip_no_download]" value="0"><input type="checkbox" name="hlx_options[skip_no_download]" value="1" <?php checked( '1', (string) hlx_opt( 'skip_no_download', '1' ) ); ?>> 无下载链接的帖子</label><br>
+								<label class="hlx-switch"><input type="hidden" name="hlx_options[skip_no_download]" value="0"><input type="checkbox" name="hlx_options[skip_no_download]" value="1" <?php checked( '1', (string) hlx_opt( 'skip_no_download', '1' ) ); ?>> 无下载链接的帖子</label>
+							<label class="hlx-switch"><input type="hidden" name="hlx_options[skip_junk_posts]" value="0"><input type="checkbox" name="hlx_options[skip_junk_posts]" value="1" <?php checked( '1', (string) hlx_opt( 'skip_junk_posts', '0' ) ); ?>> <strong>垃圾帖过滤</strong>（求助/灌水/热聊类，不热门就跳过）</label>
+							<label class="hlx-switch"><input type="hidden" name="hlx_options[hot_only]" value="0"><input type="checkbox" name="hlx_options[hot_only]" value="1" <?php checked( '1', (string) hlx_opt( 'hot_only', '0' ) ); ?>> <strong>只采集热门帖</strong>（任一指标达标即算热门）</label>
+							<p class="description">热门阈值：点赞 ≥ <input type="number" name="hlx_options[hot_min_praise]" value="<?php echo esc_attr( hlx_opt( 'hot_min_praise', 5 ) ); ?>" min="0" class="small-text" style="width:60px;height:26px;padding:2px 6px"> 或 评论 ≥ <input type="number" name="hlx_options[hot_min_comments]" value="<?php echo esc_attr( hlx_opt( 'hot_min_comments', 10 ) ); ?>" min="0" class="small-text" style="width:60px;height:26px;padding:2px 6px"> 或 浏览 ≥ <input type="number" name="hlx_options[hot_min_hit]" value="<?php echo esc_attr( hlx_opt( 'hot_min_hit', 500 ) ); ?>" min="0" class="small-text" style="width:80px;height:26px;padding:2px 6px">。阈值在采集列表阶段就预过滤，省掉无效的详情请求，速度更快。热门帖即使命中垃圾规则也会采集。</p>
+								<label class="hlx-switch"><input type="hidden" name="hlx_options[keep_image_posts]" value="0"><input type="checkbox" name="hlx_options[keep_image_posts]" value="1" <?php checked( '1', (string) hlx_opt( 'keep_image_posts', '1' ) ); ?>> <strong>图片资源帖照常采集</strong></label>
+								<p class="description">整篇帖子就是图片（壁纸/图集/素材/头像/表情包）时，虽然没有下载链接，但它本身就是资源 —— 开启后自动放行，<strong>不用手动关掉上面的过滤</strong>。判定依据：图片 ≥ <input type="number" name="hlx_options[image_post_min_images]" value="<?php echo esc_attr( hlx_opt( 'image_post_min_images', 3 ) ); ?>" min="1" max="50" class="small-text" style="width:60px;height:26px;padding:2px 6px"> 张，且图片密度 ≥ 每百字 <input type="number" name="hlx_options[image_post_density]" value="<?php echo esc_attr( hlx_opt( 'image_post_density', 0.01 ) ); ?>" min="0.001" max="1" step="0.001" class="small-text" style="width:70px;height:26px;padding:2px 6px"> 张（资讯长文密度极低会自动排除），或标题含资源关键词且正文 ≤ <input type="number" name="hlx_options[image_post_max_text]" value="<?php echo esc_attr( hlx_opt( 'image_post_max_text', 800 ) ); ?>" min="0" max="5000" class="small-text" style="width:70px;height:26px;padding:2px 6px"> 字</p><br>
 								<label class="hlx-switch"><input type="hidden" name="hlx_options[skip_no_images]" value="0"><input type="checkbox" name="hlx_options[skip_no_images]" value="1" <?php checked( '1', (string) hlx_opt( 'skip_no_images', '0' ) ); ?>> 无图片的帖子</label>
 							</td>
 						</tr>
