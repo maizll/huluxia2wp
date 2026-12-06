@@ -1,7 +1,7 @@
 {
-  "version": "1.21.1",
+  "version": "1.21.2",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "33ef4b6d497a026177150df5ddfbf7b1a68198a4440aa0bb49bdb523bae3dbae",
+  "sha256": "d5b10ca43cb4c16d3576110b95fa92baeb6cd8c14ba4f0bfcbf4904634fc52e7",
   "date": "2026-12-06",
-  "note": "更新源国内可达性修复：GitHub 超时自动回退 jsdelivr CDN（清单与 zip 双兜底），无需任何配置"
+  "note": "更新兜底地址写死为常量（jsdelivr @main），去除动态拼接；可在插件头部 HLX_UPDATE_FALLBACK_* 常量处自行修改"
 }
