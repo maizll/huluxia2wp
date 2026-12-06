@@ -1,7 +1,7 @@
 {
-  "version": "1.25.0",
+  "version": "1.25.1",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "d1a9778b240aaa03613eed5d0a2258a5192b6dba9ebd6c02f287ab876185383d",
+  "sha256": "555194c87aa70c0f6f8fa142cc59338dd28beb6dfa052e3d74b0e11c05310b6c",
   "date": "2026-12-06",
-  "note": "文章管理：同步改为只更新原帖有改动的文章——新增「检查原帖改动」按钮（对比内容指纹，标记有更新的行），「同步」只处理有改动的，无变化零写入；发布时记录内容指纹作为比对基准"
+  "note": "自动备份加保留策略：只保留最近 5 份，旧的在每次更新时自动清理，不再无限占用 uploads 空间（单份约 250KB，最多占 1.3MB）"
 }
