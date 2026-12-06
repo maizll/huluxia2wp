@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.21.5
+ * Version:           1.22.0
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.21.5' );
+define( 'HLX_VERSION', '1.22.0' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -5416,7 +5416,7 @@ function hlx_admin_page(): void {
 									if ( $next ) {
 										echo '下次运行：<code>' . esc_html( date_i18n( 'Y-m-d H:i:s', $next ) ) . '</code>';
 									} else {
-										echo '<span class="hlx-warn">尚未排期，保存设置后自动创建。</span>';
+										echo '<span class="hlx-status-badge hlx-status-off">未排期</span><span class="hlx-hint">保存设置后自动创建</span>';
 									}
 									?>
 								</p>
@@ -5804,66 +5804,62 @@ function hlx_admin_page(): void {
 		<?php endif; ?>
 
 		<?php if ( 'about' === $active_tab ) : ?>
-			<div class="hlx-card hlx-card-wide">
-				<h2 class="hlx-card-title"><?php echo hlx_icon( 'info', 16 ); ?> 关于与更新</h2>
+			<div class="hlx-card hlx-card-wide hlx-upd-card">
+				<div class="hlx-upd-hero">
+					<div class="hlx-upd-ver">
+						<div class="hlx-upd-ver-label">当前版本</div>
+						<div class="hlx-upd-ver-num">v<?php echo esc_html( HLX_VERSION ); ?></div>
+					</div>
+					<div class="hlx-upd-status" id="hlx-update-status">
+						<div class="hlx-upd-status-title">未检查</div>
+						<div class="hlx-upd-status-desc">点击下方「检查更新」获取最新版本信息</div>
+					</div>
+				</div>
 
-				<table class="widefat striped">
-					<tbody>
-						<tr>
-							<td style="width:150px">当前版本</td>
-							<td><strong>v<?php echo esc_html( HLX_VERSION ); ?></strong></td>
-						</tr>
-						<tr>
-							<td>更新源地址</td>
-							<td>
-								<input type="text" id="hlx-update-url" class="regular-text" value="<?php echo esc_attr( hlx_update_manifest_url() ); ?>" placeholder="https://api.github.com/repos/maizll/huluxia2wp/releases/latest">
-								<p class="description"><strong>当前默认：GitHub Releases</strong>（公网可达，无需配置）。想用自己服务器做主源的话，把它换成你的公网地址（如 <code>https://你的域名/hlx-update.json</code>），GitHub 源仍可作为备用——两种格式都支持。</p>
-								<p class="description"><strong>方式一 · GitHub Releases</strong><br>
-									格式：<code>https://api.github.com/repos/用户名/仓库/releases/latest</code><br>
-									仓库 Release 附件需含 <code>huluxia2wp.zip</code> 和 <code>huluxia2wp.zip.sha256</code>，tag 用 <code>v1.20.0</code>。</p>
-								<p class="description"><strong>方式二 · 通用 JSON</strong><br>
-									填一个 JSON 地址，内容：<code>{"version":"1.20.0","url":"...zip","sha256":"...","date":"2026-12-06","note":"说明"}</code></p>
-								<p class="description"><strong>方式三 · GitHub 仓库内的 JSON</strong><br>
-									填：<code>https://raw.githubusercontent.com/你的用户名/你的仓库/main/hlx-update.json</code>（走方式二格式）</p>
-							</td>
-						</tr>
-						<tr>
-							<td>最新版本</td>
-							<td id="hlx-update-latest">未检查</td>
-						</tr>
-						<tr>
-							<td>操作</td>
-							<td>
-								<button type="button" class="button" id="hlx-check-update">检查更新</button>
-								<button type="button" class="button button-primary" id="hlx-do-update" style="display:none">一键更新</button>
-								<span id="hlx-update-msg" style="margin-left:10px;font-size:12px"></span>
-							</td>
-						</tr>
-					</tbody>
-				</table>
+				<div class="hlx-upd-actions">
+					<button type="button" class="button" id="hlx-check-update"><?php echo hlx_icon( 'refresh', 15 ); ?> 检查更新</button>
+					<button type="button" class="button button-primary" id="hlx-do-update" style="display:none">立即更新</button>
+					<span class="hlx-upd-last" id="hlx-update-last"></span>
+				</div>
 
-				<h3 style="margin-top:22px;font-size:13px;">安全机制</h3>
-				<ul style="list-style:disc;padding-left:22px;font-size:12px;color:#646970;line-height:1.9;">
-					<li>更新前自动备份当前版本到 <code>uploads/hlx-backups/</code>，出问题可手动还原</li>
-					<li>强制 SHA-256 校验，文件被篡改或损坏会中止更新</li>
-					<li>只替换插件目录内的文件，不触碰其它插件</li>
-					<li>版本号格式校验，拒绝非法版本号</li>
-				</ul>
+				<pre class="hlx-changelog" id="hlx-changelog" style="display:none"></pre>
 			</div>
 
 			<div class="hlx-card hlx-card-wide">
-				<h2 class="hlx-card-title"><?php echo hlx_icon( 'info', 16 ); ?> 使用说明</h2>
-				<div style="font-size:13px;line-height:2;color:#50575e;">
-					<p><strong>第一次使用：</strong>「📥 采集设置」勾选板块 → 选好内容处理规则 → 保存 → 点「立即采集」。</p>
-					<p><strong>日常维护：</strong>「🗃 文章管理」批量改分类/删除/同步原帖更新；「📊 采集统计」看产量和数据健康度。</p>
-					<p><strong>看不见进度？</strong>采集是后台任务，关掉页面也会继续跑。回来刷新后台，顶部就有进度条和「已发布 / 跳过」清单。</p>
-					<p><strong>图片裂图？</strong>葫芦侠图床有防盗链，插件已自动处理。若仍裂图，去「🎨 子比适配」勾选「外链图片走本站代理」。</p>
-					<p><strong>定时采集：</strong>「📥 采集设置」设置自动采集间隔，保存后自动创建 WP-Cron 事件（需主机 cron 正常触发）。</p>
+				<h2 class="hlx-card-title"><?php echo hlx_icon( 'shield', 16 ); ?> 更新安全机制</h2>
+				<div class="hlx-safe-grid">
+					<div class="hlx-safe-item"><strong>自动备份</strong>更新前备份到 uploads/hlx-backups/，可随时还原</div>
+					<div class="hlx-safe-item"><strong>SHA-256 校验</strong>文件被篡改或损坏时中止更新</div>
+					<div class="hlx-safe-item"><strong>最小替换范围</strong>只覆盖本插件目录，不触碰其它文件</div>
+					<div class="hlx-safe-item"><strong>出错保护</strong>任何异常都会中止并保留原版本</div>
 				</div>
+			</div>
+
+			<div class="hlx-card hlx-card-wide">
+				<h2 class="hlx-card-title"><?php echo hlx_icon( 'settings', 16 ); ?> 使用说明</h2>
+				<div class="hlx-guide">
+					<div class="hlx-guide-item"><span>第一次使用</span>「采集设置」选板块 → 选分类 → 保存 → 点「立即采集」</div>
+					<div class="hlx-guide-item"><span>日常维护</span>「文章管理」批量分类 / 删除 / 同步原帖；「采集统计」看产量与健康度</div>
+					<div class="hlx-guide-item"><span>进度在哪</span>采集是后台任务，关页面继续跑；回来刷新页面看顶部进度条</div>
+					<div class="hlx-guide-item"><span>图片裂图</span>已自动绕过图床防盗链；仍裂图时在「子比适配」开启图片代理</div>
+				</div>
+			</div>
+
+			<div class="hlx-card hlx-card-wide">
+				<h2 class="hlx-card-title"><?php echo hlx_icon( 'settings', 16 ); ?> 更新源设置 <span class="hlx-hint">默认 GitHub，国内服务器自动回退 jsdelivr CDN</span></h2>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th>更新源地址</th>
+						<td>
+							<input type="text" id="hlx-update-url" class="regular-text" value="<?php echo esc_attr( hlx_update_manifest_url() ); ?>" placeholder="https://api.github.com/repos/maizll/huluxia2wp/releases/latest">
+							<p class="description">支持两种格式：GitHub Releases 地址（<code>api.github.com/repos/用户/仓库/releases/latest</code>）或自建 JSON（<code>{"version":"...","url":"...","sha256":"..."}</code>）。自建服务器请填公网地址。</p>
+						</td>
+					</tr>
+				</table>
 			</div>
 		<?php endif; ?>
 
-		<?php if ( 'manage' === $active_tab ) : ?>
+				<?php if ( 'manage' === $active_tab ) : ?>
 			<?php
 			// 已采集文章列表
 			$hlx_mposts = get_posts(
@@ -6267,6 +6263,37 @@ function hlx_admin_page(): void {
 	.hlx-chart-label{font-size:11px;color:var(--hlx-faint);white-space:nowrap}
 	.hlx-bar-track{background:var(--hlx-bg);border-radius:var(--hlx-radius-pill);height:14px;overflow:hidden}
 	.hlx-bar-fill{height:100%;background:var(--hlx-primary);border-radius:var(--hlx-radius-pill)}
+
+	/* ===== 控件精修：胶囊开关（全页签生效） ===== */
+	.hlx-switch input[type="checkbox"]{
+		appearance:none;-webkit-appearance:none;
+		flex:none;width:36px;height:20px;margin:0;
+		background:#c8ccd1;border-radius:var(--hlx-radius-pill);
+		position:relative;cursor:pointer;
+		transition:background .15s ease;
+	}
+	.hlx-switch input[type="checkbox"]::after{
+		content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;
+		background:#fff;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.25);
+		transition:left .15s ease;
+	}
+	.hlx-switch input[type="checkbox"]:checked{background:var(--hlx-primary)}
+	.hlx-switch input[type="checkbox"]:checked::after{left:18px}
+	.hlx-switch input[type="checkbox"]:focus-visible{box-shadow:0 0 0 3px rgba(6,111,209,.2);outline:none}
+	.hlx-switch input[type="checkbox"]:disabled{opacity:.5;cursor:not-allowed}
+
+	/* ===== 选择卡片（单选）：文字在芯片内 ===== */
+	.hlx-radio{position:relative;margin:4px 10px 4px 0;padding:7px 18px;background:var(--hlx-card);border:1px solid var(--hlx-border);border-radius:var(--hlx-radius-sm);color:var(--hlx-muted);font-size:13px;font-weight:500;cursor:pointer;transition:all .12s ease}
+	.hlx-radio input[type="radio"]{position:absolute;opacity:0;pointer-events:none;margin:0}
+	.hlx-radio:hover{border-color:var(--hlx-primary);color:var(--hlx-primary)}
+	.hlx-radio.is-checked,
+	.hlx-radio:has(input:checked){border-color:var(--hlx-primary);background:var(--hlx-primary-light);color:var(--hlx-primary);font-weight:600}
+	.hlx-radio:has(input:focus-visible){box-shadow:0 0 0 3px rgba(6,111,209,.2);outline:none}
+
+	/* ===== 状态徽章 ===== */
+	.hlx-status-badge{display:inline-block;border-radius:4px;padding:2px 10px;font-size:12px;font-weight:600;margin-right:6px}
+	.hlx-status-on{background:var(--hlx-success-light);color:var(--hlx-success)}
+	.hlx-status-off{background:var(--hlx-warning-light);color:var(--hlx-warning)}
 
 	/* ===== 组件：文章管理 ===== */
 	.hlx-manage-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px;padding:10px 12px;background:var(--hlx-bg);border-radius:var(--hlx-radius-sm)}
@@ -6691,6 +6718,21 @@ function hlx_admin_page(): void {
 			});
 		});
 
+		/* ── 单选选择卡片：同步选中态类 ── */
+		document.addEventListener('change', function(e){
+			var input = e.target;
+			if(!input || input.type !== 'radio' || !input.closest('.hlx-radio')) return;
+			document.querySelectorAll('input[type=radio][name="' + input.name + '"]').forEach(function(r){
+				var lb = r.closest('.hlx-radio');
+				if(lb) lb.classList.toggle('is-checked', r.checked);
+			});
+		});
+		// 初始态
+		document.querySelectorAll('.hlx-radio input[type=radio]:checked').forEach(function(r){
+			var lb = r.closest('.hlx-radio');
+			if(lb) lb.classList.add('is-checked');
+		});
+
 		/* ── 新手向导：关闭 ── */
 		var wzClose = document.getElementById('hlx-wizard-close');
 		if(wzClose){
@@ -6709,14 +6751,25 @@ function hlx_admin_page(): void {
 		var hlxUpdateInfo = null;
 
 		var chkBtn = document.getElementById('hlx-check-update');
+		var updBtn = document.getElementById('hlx-do-update');
+		var ICON_REFRESH = '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.3"/><path d="M20 4v5h-5"/></svg>';
+		var hlxUpdateInfo = null;
+
+		function hlxUpdStatus(title, desc, mode){
+			var st = document.getElementById('hlx-update-status');
+			if(!st) return;
+			st.className = 'hlx-upd-status' + (mode ? ' ' + mode : '');
+			st.querySelector('.hlx-upd-status-title').textContent = title;
+			st.querySelector('.hlx-upd-status-desc').textContent = desc;
+		}
+
 		if(chkBtn){
 			chkBtn.addEventListener('click', function(){
 				chkBtn.disabled = true;
-				chkBtn.textContent = '⏳ 检查中…';
-				var msg = document.getElementById('hlx-update-msg');
-				var latest = document.getElementById('hlx-update-latest');
+				chkBtn.textContent = '检查中…';
 				var doBtn = document.getElementById('hlx-do-update');
-				msg.innerHTML = '';
+				if(doBtn) doBtn.style.display = 'none';
+				hlxUpdStatus('检查中…', '正在连接更新源', '');
 
 				var fd = new FormData();
 				fd.set('action', 'hlx_check_update');
@@ -6724,44 +6777,42 @@ function hlx_admin_page(): void {
 
 				ajaxPost(fd).then(function(r){
 					chkBtn.disabled = false;
-					chkBtn.textContent = '检查更新';
+					chkBtn.innerHTML = ICON_REFRESH + ' 检查更新';
 					var d = (r.j && r.j.data && r.j.data.update) ? r.j.data.update : null;
-					if(!d){
-						msg.innerHTML = '<span style="color:#d63638">✗ 检查失败</span>';
-						return;
-					}
-					if(d.error){
-						latest.textContent = '检查失败';
-						msg.innerHTML = '<span style="color:#d63638">✗ ' + hlxEsc(d.error) + '</span>';
-						return;
-					}
+					if(!d){ hlxUpdStatus('检查失败', '接口无返回', 'error'); return; }
+					if(d.error){ hlxUpdStatus('检查失败', d.error, 'error'); return; }
+
 					hlxUpdateInfo = d;
+					var desc = (d.date ? d.date + ' 发布' : '') + (d.note ? ' · ' + d.note : '');
 					if(d.has_update){
-						latest.innerHTML = '<strong style="color:#00a32a">v' + hlxEsc(d.latest) + '</strong> ' + (d.date?('<span class="hlx-hint">' + hlxEsc(d.date) + '</span>'):'');
-						msg.innerHTML = '<span style="color:#00a32a">发现新版本！</span> ' + (d.note?hlxEsc(d.note):'');
-						doBtn.style.display = 'inline-block';
+						hlxUpdStatus('发现新版本 v' + d.latest, desc, 'available');
+						if(doBtn) doBtn.style.display = 'inline-flex';
 					} else {
-						latest.textContent = 'v' + hlxEsc(d.latest) + '（已是最新）';
-						msg.innerHTML = '<span style="color:#00a32a">✓ 已是最新版本</span>';
-						doBtn.style.display = 'none';
+						hlxUpdStatus('已是最新', '最新版本 v' + d.latest + (desc?' · '+desc:''), 'latest');
+						if(doBtn) doBtn.style.display = 'none';
 					}
+					var log = document.getElementById('hlx-changelog');
+					if(log){
+						if(d.note){ log.textContent = d.note; log.style.display = 'block'; }
+						else { log.style.display = 'none'; }
+					}
+					var last = document.getElementById('hlx-update-last');
+					if(last) last.textContent = '检查于 ' + new Date().toLocaleTimeString();
 				}).catch(function(e){
 					chkBtn.disabled = false;
-					chkBtn.textContent = '检查更新';
-					msg.innerHTML = '<span style="color:#d63638">✗ ' + hlxEsc(e.message) + '</span>';
+					chkBtn.innerHTML = ICON_REFRESH + ' 检查更新';
+					hlxUpdStatus('检查失败', e.message, 'error');
 				});
 			});
 		}
 
-		var updBtn = document.getElementById('hlx-do-update');
 		if(updBtn){
 			updBtn.addEventListener('click', function(){
 				if(!hlxUpdateInfo || !hlxUpdateInfo.url){ toast('请先检查更新', 'err'); return; }
 				if(!confirm('确定更新到 v' + hlxUpdateInfo.latest + '？\n更新前会自动备份当前版本。')) return;
 				updBtn.disabled = true;
-				updBtn.textContent = '⏳ 更新中…';
-				var msg = document.getElementById('hlx-update-msg');
-				msg.innerHTML = '<span style="color:#996800">正在下载并校验，请勿关闭页面…</span>';
+				updBtn.textContent = '更新中…';
+				hlxUpdStatus('正在更新…', '下载并校验中，请勿关闭页面', '');
 
 				var fd = new FormData();
 				fd.set('action', 'hlx_do_update');
@@ -6771,23 +6822,24 @@ function hlx_admin_page(): void {
 
 				ajaxPost(fd).then(function(r){
 					updBtn.disabled = false;
-					updBtn.textContent = '一键更新';
+					updBtn.textContent = '立即更新';
 					var d = (r.j && r.j.data) ? r.j.data : {};
 					if(r.j && r.j.success){
-						msg.innerHTML = '<span style="color:#00a32a">✓ ' + hlxEsc(d.message || '更新完成') + '</span>';
-						toast('✓ 更新完成，建议刷新后台', 'ok');
+						hlxUpdStatus('更新完成', d.message || '即将刷新后台', 'latest');
+						toast('✓ 更新完成', 'ok');
 						setTimeout(function(){ location.reload(); }, 1500);
 					} else {
-						msg.innerHTML = '<span style="color:#d63638">✗ ' + hlxEsc(d.message || '更新失败') + '</span>';
+						hlxUpdStatus('更新失败', d.message || '未知错误（原版本未受影响）', 'error');
 						toast('✗ ' + (d.message || '更新失败'), 'err');
 					}
 				}).catch(function(e){
 					updBtn.disabled = false;
-					updBtn.textContent = '一键更新';
-					msg.innerHTML = '<span style="color:#d63638">✗ ' + hlxEsc(e.message) + '</span>';
+					updBtn.textContent = '立即更新';
+					hlxUpdStatus('更新失败', e.message + '（原版本未受影响）', 'error');
 				});
 			});
 		}
+
 
 		/* 清理孤儿图片 */
 		var cleanBtn = document.getElementById('hlx-clean-img');
