@@ -1,7 +1,7 @@
 {
-  "version": "1.24.0",
+  "version": "1.25.0",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "4d8ee52e9e8896ed4a3ab87b0c00992a24684dc0a4fc60ff8b251d9876aeb205",
+  "sha256": "d1a9778b240aaa03613eed5d0a2258a5192b6dba9ebd6c02f287ab876185383d",
   "date": "2026-12-06",
-  "note": "智能采集：图片资源帖自动识别放行（图片密度判定，资讯长文自动排除）；新增垃圾帖过滤与只采集热门帖（列表阶段预过滤，省详情请求），阈值均可调"
+  "note": "文章管理：同步改为只更新原帖有改动的文章——新增「检查原帖改动」按钮（对比内容指纹，标记有更新的行），「同步」只处理有改动的，无变化零写入；发布时记录内容指纹作为比对基准"
 }
