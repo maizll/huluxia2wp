@@ -1,7 +1,7 @@
 {
-  "version": "1.19.0",
+  "version": "1.20.1",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "443146f8366fe800d847e573a05e6f58982fb891102fbd471d9793f47b6aa87e",
+  "sha256": "e4550f4b195b86ca64697ecafb5c959807bcc94f5bec6a437b7a2c26a757a22b",
   "date": "2026-12-06",
-  "note": "在线更新 + GitHub 发版"
+  "note": "去 AI 味：删除病句式改写规则（\"对X的支持\"类），首尾模板注入默认关闭，保留全部安全的句式/同义词变换"
 }
