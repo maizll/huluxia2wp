@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.22.4
+ * Version:           1.23.0
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.22.4' );
+define( 'HLX_VERSION', '1.23.0' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -5385,6 +5385,7 @@ function hlx_admin_page(): void {
 				$hlx_label = preg_replace( '/^[^\p{L}\p{N}]+\s*/u', '', $tab_label );
 				?>
 				<a href="?post_type=post&page=huluxia2wp&tab=<?php echo esc_attr( $tab_key ); ?>"
+					data-tab="<?php echo esc_attr( $tab_key ); ?>"
 					class="hlx-nav-item <?php echo $active_tab === $tab_key ? 'is-active' : ''; ?>"><?php echo hlx_icon( $hlx_tab_icons[ $tab_key ] ?? 'settings', 16 ); ?><span><?php echo esc_html( $hlx_label ); ?></span></a>
 			<?php endforeach; ?>
 		</nav>
@@ -5419,7 +5420,8 @@ function hlx_admin_page(): void {
 			</details>
 		</div>
 
-		<?php if ( 'crawl' === $active_tab ) : ?>
+		<?php if ( true ) : ?>
+		<div class="hlx-tab-panel" data-tab="crawl" <?php echo 'crawl' === $active_tab ? '' : 'style="display:none"'; ?>>
 		<form method="post" action="options.php" class="hlx-autoform" data-tab="crawl">
 			<?php settings_fields( 'hlx_settings' ); ?>
 			<input type="hidden" name="hlx_autosave_nonce" value="<?php echo esc_attr( wp_create_nonce( 'hlx_autosave' ) ); ?>">
@@ -5526,9 +5528,11 @@ function hlx_admin_page(): void {
 			</div>
 			<div class="hlx-autosave-bar"><span class="hlx-autosave-status"></span></div>
 		</form>
+		</div>
 		<?php endif; ?>
 
-		<?php if ( 'manual' === $active_tab ) : ?>
+		<?php if ( true ) : ?>
+		<div class="hlx-tab-panel" data-tab="manual" <?php echo 'manual' === $active_tab ? '' : 'style="display:none"'; ?>>
 		<div class="hlx-card hlx-card-wide">
 			<h2 class="hlx-card-title"><?php echo hlx_icon( 'hand', 16 ); ?> 手动筛选采集 <span class="hlx-hint">选板块 → 加载帖子 → 勾选 → 采集选中（全部走已配置的内容处理/子比适配规则）</span></h2>
 			<div class="hlx-actions-grid" style="margin-bottom:12px">
@@ -5580,9 +5584,11 @@ function hlx_admin_page(): void {
 				</div>
 			</div>
 		</div>
+		</div>
 		<?php endif; ?>
 
-		<?php if ( 'content' === $active_tab ) : ?>
+		<?php if ( true ) : ?>
+		<div class="hlx-tab-panel" data-tab="content" <?php echo 'content' === $active_tab ? '' : 'style="display:none"'; ?>>
 		<form method="post" action="options.php" class="hlx-autoform" data-tab="content">
 			<?php settings_fields( 'hlx_settings' ); ?>
 			<input type="hidden" name="hlx_autosave_nonce" value="<?php echo esc_attr( wp_create_nonce( 'hlx_autosave' ) ); ?>">
@@ -5687,9 +5693,11 @@ function hlx_admin_page(): void {
 			</div>
 			<div class="hlx-autosave-bar"><span class="hlx-autosave-status"></span></div>
 		</form>
+		</div>
 		<?php endif; ?>
 
-		<?php if ( 'zibll' === $active_tab ) : ?>
+		<?php if ( true ) : ?>
+		<div class="hlx-tab-panel" data-tab="zibll" <?php echo 'zibll' === $active_tab ? '' : 'style="display:none"'; ?>>
 		<form method="post" action="options.php" class="hlx-autoform" data-tab="zibll">
 			<?php settings_fields( 'hlx_settings' ); ?>
 			<input type="hidden" name="hlx_autosave_nonce" value="<?php echo esc_attr( wp_create_nonce( 'hlx_autosave' ) ); ?>">
@@ -5871,9 +5879,11 @@ function hlx_admin_page(): void {
 			</div>
 			<div class="hlx-autosave-bar"><span class="hlx-autosave-status"></span></div>
 		</form>
+		</div>
 		<?php endif; ?>
 
-		<?php if ( 'about' === $active_tab ) : ?>
+		<?php if ( true ) : ?>
+		<div class="hlx-tab-panel" data-tab="about" <?php echo 'about' === $active_tab ? '' : 'style="display:none"'; ?>>
 			<div class="hlx-card hlx-card-wide hlx-upd-card">
 				<div class="hlx-upd-hero">
 					<div class="hlx-upd-ver">
@@ -5927,9 +5937,11 @@ function hlx_admin_page(): void {
 					</tr>
 				</table>
 			</div>
+		</div>
 		<?php endif; ?>
 
-				<?php if ( 'manage' === $active_tab ) : ?>
+				<?php if ( true ) : ?>
+				<div class="hlx-tab-panel" data-tab="manage" <?php echo 'manage' === $active_tab ? '' : 'style="display:none"'; ?>>
 			<?php
 			// 已采集文章列表
 			$hlx_mposts = get_posts(
@@ -6016,11 +6028,13 @@ function hlx_admin_page(): void {
 							</tbody>
 						</table>
 					</div>
+				</div>
 				<?php endif; ?>
 			</div>
 		<?php endif; ?>
 
-		<?php if ( 'stats' === $active_tab ) : ?>
+		<?php if ( true ) : ?>
+		<div class="hlx-tab-panel" data-tab="stats" <?php echo 'stats' === $active_tab ? '' : 'style="display:none"'; ?>>
 			<?php
 			$hlx_stats = hlx_collect_stats();
 			$hlx_max   = max( 1, max( array_values( $hlx_stats['days'] ) ) );
@@ -6100,9 +6114,11 @@ function hlx_admin_page(): void {
 					</tbody>
 				</table>
 			</div>
+		</div>
 		<?php endif; ?>
 
-		<?php if ( 'logs' === $active_tab ) : ?>
+		<?php if ( true ) : ?>
+		<div class="hlx-tab-panel" data-tab="logs" <?php echo 'logs' === $active_tab ? '' : 'style="display:none"'; ?>>
 			<div class="hlx-card hlx-card-wide">
 				<h2 class="hlx-card-title"><?php echo hlx_icon( 'list', 16 ); ?> 运行日志（最近 <?php echo count( $last_logs ); ?> 条）</h2>
 				<?php if ( ! empty( $last_logs ) ) : ?>
@@ -6122,6 +6138,7 @@ function hlx_admin_page(): void {
 					<p class="description">暂无日志，运行一次采集后这里会显示记录。</p>
 				<?php endif; ?>
 			</div>
+		</div>
 		<?php endif; ?>
 
 		<div class="hlx-card hlx-card-wide hlx-actions">
@@ -6204,6 +6221,11 @@ function hlx_admin_page(): void {
 	.hlx-title{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
 	.hlx-title .hlx-ver{background:var(--hlx-primary-light);color:var(--hlx-primary);border-radius:4px;font-size:11px;padding:1px 7px;font-weight:600}
 	.hlx-subtitle{font-size:12px;color:var(--hlx-muted);margin-top:3px}
+
+	/* ===== 页签面板（全部常驻，JS 切换） ===== */
+	.hlx-tab-panel{display:none}
+	.hlx-tab-panel.is-shown{display:block;animation:hlxFade .16s ease}
+	@keyframes hlxFade{from{opacity:0}to{opacity:1}}
 
 	/* ===== 布局：左侧竖向导航 ===== */
 	.hlx-layout{display:flex;gap:20px;align-items:flex-start}
@@ -6898,6 +6920,41 @@ function hlx_admin_page(): void {
 		document.querySelectorAll('.hlx-radio input[type=radio]:checked').forEach(function(r){
 			var lb = r.closest('.hlx-radio');
 			if(lb) lb.classList.add('is-checked');
+		});
+
+		/* ── 页签无刷新切换（全部面板已常驻渲染） ── */
+		function hlxSwitchTab(key, push){
+			var panel = document.querySelector('.hlx-tab-panel[data-tab="' + key + '"]');
+			if(!panel) return false;
+			document.querySelectorAll('.hlx-tab-panel').forEach(function(p){
+				var on = (p === panel);
+				p.style.display = on ? 'block' : 'none';
+				p.classList.toggle('is-shown', on);
+			});
+			document.querySelectorAll('.hlx-sidenav .hlx-nav-item').forEach(function(a){
+				a.classList.toggle('is-active', a.dataset.tab === key);
+			});
+			if(push !== false){
+				var u = '?post_type=post&page=huluxia2wp&tab=' + key;
+				if(window.history && history.replaceState){
+					try{ history.replaceState(null, '', u); }catch(e){ location.hash = key; }
+				} else {
+					location.hash = key;
+				}
+			}
+			// 切到手动筛选/预览页时，懒加载需要的数据
+			if(key === 'manual' && typeof loadList === 'function'){ try{ loadList(); }catch(e){} }
+			return true;
+		}
+		document.querySelectorAll('.hlx-sidenav .hlx-nav-item').forEach(function(a){
+			a.addEventListener('click', function(e){
+				e.preventDefault();
+				if(!hlxSwitchTab(a.dataset.tab)){ location.href = a.href; }
+			});
+		});
+		window.addEventListener('popstate', function(){
+			var m = /[?&]tab=([a-z]+)/.exec(location.search);
+			if(m) hlxSwitchTab(m[1], false);
 		});
 
 		/* ── 板块列表重试 ── */
