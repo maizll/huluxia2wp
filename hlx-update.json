@@ -1,7 +1,7 @@
 {
-  "version": "1.21.5",
+  "version": "1.22.0",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "eedba5b95f5e52e53190541fc485b09ad43776aaf73c7f8df3e2d1fbc13e04c7",
+  "sha256": "49bec850bb2da576e551d79e227478d0094b098c4440109e9c6d532b9a4494a9",
   "date": "2026-12-06",
-  "note": "修复一键更新致命错误：备份函数调用了未定义的文件系统函数。更新流程重写为 PHP 原生文件操作（不依赖 WP Upgrader），解压到独立临时目录，全程 try/catch 保护，出错时返回明确 JSON 且原版本不受影响"
+  "note": "全页签 UI 精修：胶囊开关替换原生复选框、选择卡片式单选、定时任务状态徽章、更新页状态导向重构；修复单选芯片文字分离"
 }
