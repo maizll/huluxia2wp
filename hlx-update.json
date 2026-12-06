@@ -1,7 +1,7 @@
 {
   "version": "1.26.0",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "6c0ce3356b180fed701f02f5c7994c02fe9a13d7aedf307bf324e53e9062370a",
+  "sha256": "abbd3d195be41a99a8ea480c0584ca753d6c75a0e2d700c3d9f92bce3a78b448",
   "date": "2026-12-06",
-  "note": "更新页重构：全部内联样式（任何主题插件环境下不丢样式），状态框彩色分级（黄=有新版/绿=最新/红=失败），状态区只显示摘要、完整日志清理后单独展示，SHA 不再出现在界面"
+  "note": "更新页重构：全部内联样式（任何主题插件环境下不丢样式），状态框彩色分级，状态区只显示摘要、完整日志清理后单独展示，SHA 不再出现在界面，更新源折叠进高级设置且不显示地址"
 }
