@@ -1,7 +1,7 @@
 {
-  "version": "1.21.4",
+  "version": "1.21.5",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "77515bc38e281b778bbe3f92783e858dc9de450685b9addcc44e052cb51128b1",
+  "sha256": "eedba5b95f5e52e53190541fc485b09ad43776aaf73c7f8df3e2d1fbc13e04c7",
   "date": "2026-12-06",
-  "note": "更新检查加固：SHA-256 优先从 Release 说明读取（随 API 单次请求返回），校验文件请求失败不再导致检查失败"
+  "note": "修复一键更新致命错误：备份函数调用了未定义的文件系统函数。更新流程重写为 PHP 原生文件操作（不依赖 WP Upgrader），解压到独立临时目录，全程 try/catch 保护，出错时返回明确 JSON 且原版本不受影响"
 }
