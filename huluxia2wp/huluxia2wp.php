@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.19.0
+ * Version:           1.19.1
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.19.0' );
+define( 'HLX_VERSION', '1.19.1' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -4272,6 +4272,27 @@ function hlx_ajax_stats(): void {
 add_action( 'wp_ajax_hlx_stats', 'hlx_ajax_stats' );
 
 /**
+ * AJAX：清除已完成/已失败的任务状态（不再提示）
+ */
+function hlx_ajax_task_clear(): void {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_send_json_error( array( 'message' => '无权限' ), 403 );
+	}
+	check_ajax_referer( 'hlx_autosave', 'nonce' );
+
+	$state = hlx_task_state();
+	$status = (string) ( $state['status'] ?? '' );
+	// 正在跑的任务不允许清除
+	if ( in_array( $status, array( 'queued', 'running' ), true ) ) {
+		wp_send_json_error( array( 'message' => '任务正在运行，无法清除' ) );
+	}
+
+	delete_option( HLX_TASK_OPTION );
+	wp_send_json_success( array( 'message' => '已清除' ) );
+}
+add_action( 'wp_ajax_hlx_task_clear', 'hlx_ajax_task_clear' );
+
+/**
  * AJAX：查询任务状态
  */
 function hlx_ajax_task_status(): void {
@@ -6360,10 +6381,13 @@ function hlx_admin_page(): void {
 				renderTask(st);
 				if(st.status === 'done' || st.status === 'error'){
 					clearInterval(taskTimer); taskTimer = null;
-					toast(st.status === 'done'
-						? ('✓ 采集完成：' + (st.summary || ('发布 ' + st.published + ' 篇')))
-						: ('✗ ' + (st.message || '任务失败')),
-						st.status === 'done' ? 'ok' : 'err');
+					// 页面加载时任务就已完成的（window.hlxSilentDone）不重复提示
+					if(!window.hlxSilentDone){
+						toast(st.status === 'done'
+							? ('✓ 采集完成：' + (st.summary || ('发布 ' + st.published + ' 篇')))
+							: ('✗ ' + (st.message || '任务失败')),
+							st.status === 'done' ? 'ok' : 'err');
+					}
 				}
 			}).catch(function(){});
 		}
@@ -6375,6 +6399,7 @@ function hlx_admin_page(): void {
 		}
 
 		function hlxStartTask(type, extra){
+			window.hlxSilentDone = false; // 本页发起的任务，完成时要提示
 			var fd = new FormData();
 			fd.set('action', 'hlx_start_task');
 			fd.set('task_type', type);
@@ -6693,7 +6718,11 @@ function hlx_admin_page(): void {
 				if(st.status === 'running' || st.status === 'queued'){
 					renderTask(st); hlxBeginPolling();
 				} else if(st.status === 'done' || st.status === 'error'){
-					renderTask(st);
+					// 只显示最近 10 分钟内完成的任务，更早的不再打扰
+					var fresh = st.finished_at && (Date.now()/1000 - st.finished_at) < 600;
+					if(fresh){ renderTask(st); }
+					// 标记静默：本次会话内不弹"采集完成"提示
+					window.hlxSilentDone = true;
 				}
 			}).catch(function(){});
 		})();
