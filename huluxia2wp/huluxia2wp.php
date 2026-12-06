@@ -3,7 +3,7 @@
  * Plugin Name:       葫芦侠采集发布
  * Plugin URI:        https://example.com/huluxia2wp
  * Description:       自动采集葫芦侠三楼论坛帖子并发布为 WordPress 文章。支持多板块、关键词过滤、定时任务、去重、伪原创、图片跟随站点存储（本地/OSS/COS 等）。
- * Version:           1.21.3
+ * Version:           1.21.4
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            YG
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HLX_VERSION', '1.21.3' );
+define( 'HLX_VERSION', '1.21.4' );
 define( 'HLX_FILE', __FILE__ );
 define( 'HLX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'HLX_URL', plugin_dir_url( __FILE__ ) );
@@ -3836,11 +3836,9 @@ function hlx_check_update_github( string $owner, string $repo ): array {
 		}
 	}
 
-	// 没单独的 .sha256 附件时，尝试从 Release 正文里找
-	if ( ! $sha_url ) {
-		if ( preg_match( '/\b[a-f0-9]{64}\b/i', (string) ( $data['body'] ?? '' ), $sm ) ) {
-			$result['sha256'] = strtolower( $sm[0] );
-		}
+	// Release 正文里的 SHA 优先读取（正文随 API 一次请求返回，最可靠，不依赖第二次网络请求）
+	if ( preg_match( '/\b[a-f0-9]{64}\b/i', (string) ( $data['body'] ?? '' ), $sm ) ) {
+		$result['sha256'] = strtolower( $sm[0] );
 	}
 
 	if ( $zip_url ) {
@@ -3850,7 +3848,8 @@ function hlx_check_update_github( string $owner, string $repo ): array {
 		return $result;
 	}
 
-	if ( $sha_url ) {
+	if ( $sha_url && '' === $result['sha256'] ) {
+		// 正文没有时才去拉校验文件（多一次网络请求，可能失败）
 		$sres = wp_remote_get( $sha_url, array( 'timeout' => 10 ) );
 		if ( ! is_wp_error( $sres ) ) {
 			if ( preg_match( '/\b[a-f0-9]{64}\b/i', wp_remote_retrieve_body( $sres ), $sm2 ) ) {
