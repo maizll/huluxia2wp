@@ -1,7 +1,7 @@
 {
-  "version": "1.28.0",
+  "version": "1.29.0",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "0f050bc5f2a625ed5914672a40e7734ace0ee3f63b2f4e8e6e081869795865c1",
+  "sha256": "0d579edfd4c4bf97b26ed5013401ee63b1caf2cd209f331837505fc7c08482aa",
   "date": "2026-12-13",
-  "note": "新增发布到子比论坛：目标可选普通文章或 forum_post，按葫芦侠板块名自动创建/复用子比板块（plate），板块阅读权限与板块分类可设，板块名映射话题 forum_topic、标题【标签】映射 forum_tag；文章管理/统计/诊断同步覆盖论坛帖子"
+  "note": "自动创建子比板块时生成图标：本地 GD 生成 512×512 圆角渐变图标（取板块名前两字，同名同色），可选 AI 生图引擎（OpenAI 兼容 /v1/images/generations，失败自动回落本地）；板块分类自动创建/指定；已有板块缺图标自动补齐，支持批量生成与单张测试预览"
 }
