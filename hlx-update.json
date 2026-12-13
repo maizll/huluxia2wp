@@ -1,7 +1,7 @@
 {
-  "version": "1.27.1",
+  "version": "1.28.0",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "375598aea584311de7014f0f843042ccf6e5becf7d3f26874686faea584fc245",
+  "sha256": "0f050bc5f2a625ed5914672a40e7734ace0ee3f63b2f4e8e6e081869795865c1",
   "date": "2026-12-13",
-  "note": "采集页重做为可视化采集工作台：左侧板块导航（搜索+帖子数）、顶部标签筛选/排序/每页数量、卡片网格带正文摘要与浏览量、双击/详情弹层预览正文与配图、本地标题筛选、总数与分页、一键批量采集与采集选中"
+  "note": "新增发布到子比论坛：目标可选普通文章或 forum_post，按葫芦侠板块名自动创建/复用子比板块（plate），板块阅读权限与板块分类可设，板块名映射话题 forum_topic、标题【标签】映射 forum_tag；文章管理/统计/诊断同步覆盖论坛帖子"
 }
