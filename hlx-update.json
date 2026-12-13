@@ -1,7 +1,7 @@
 {
-  "version": "1.29.0",
+  "version": "1.29.1",
   "url": "https://github.com/maizll/huluxia2wp/releases/latest/download/huluxia2wp.zip",
-  "sha256": "0d579edfd4c4bf97b26ed5013401ee63b1caf2cd209f331837505fc7c08482aa",
+  "sha256": "15be5273222e27badb933bfb931875db81272e53e02744377603ea1c48513f27",
   "date": "2026-12-13",
-  "note": "自动创建子比板块时生成图标：本地 GD 生成 512×512 圆角渐变图标（取板块名前两字，同名同色），可选 AI 生图引擎（OpenAI 兼容 /v1/images/generations，失败自动回落本地）；板块分类自动创建/指定；已有板块缺图标自动补齐，支持批量生成与单张测试预览"
+  "note": "修复板块列表加载失败：接口请求增加重试与 https 兜底，板块数据三层缓存（12h 缓存→上次成功快照→内置常用板块表），后台不再因接口抖动而空白；采集页板块树改为服务端直出，打开页面零请求，并记住上次选择的板块"
 }
